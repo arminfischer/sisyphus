@@ -1,13 +1,13 @@
 # Sisyphus
 
-A persistent research agent. Runs on a schedule in Docker, uses OpenRouter's GPT-OSS 20B model, builds a growing memory database, and communicates via email and dashboard chat.
+A persistent research agent. Runs on a schedule in Docker, uses OpenRouter's GPT Luna model, builds a growing memory database, and communicates via email and dashboard chat.
 
 ---
 
 ## Architecture
 
 ```
-[OpenRouter — openai/gpt-oss-20b]
+[OpenRouter — openai/gpt-5.6-luna]
     ↕ HTTPS API
 [Research host — Docker]
   ├── sisyphus agent  (LangGraph research loop)
@@ -22,13 +22,13 @@ A persistent research agent. Runs on a schedule in Docker, uses OpenRouter's GPT
 
 ## LLM Stack
 
-The agent uses OpenRouter's OpenAI-compatible API with the `openai/gpt-oss-20b` model.
+The agent uses OpenRouter's OpenAI-compatible API with the `openai/gpt-5.6-luna` model.
 
 | Role | Model |
 |---|---|
-| Primary reasoning + tool use | `openai/gpt-oss-20b` |
+| Primary reasoning + tool use | `openai/gpt-5.6-luna` |
 
-Set `LLM_BASE_URL=https://openrouter.ai/api/v1` and `LLM_MODEL=openai/gpt-oss-20b` in `.env`. Create an API key at [OpenRouter](https://openrouter.ai/settings/keys) and set `LLM_API_KEY`; keep the key out of source control.
+Set `LLM_BASE_URL=https://openrouter.ai/api/v1` and `LLM_MODEL=openai/gpt-5.6-luna` in `.env`. Create an API key at [OpenRouter](https://openrouter.ai/settings/keys) and set `LLM_API_KEY`; keep the key out of source control.
 
 ---
 
@@ -81,7 +81,7 @@ Key variables:
 | Variable | Description |
 | --- | --- |
 | `LLM_BASE_URL` | OpenRouter API endpoint, `https://openrouter.ai/api/v1` |
-| `LLM_MODEL` | OpenRouter model id, `openai/gpt-oss-20b` |
+| `LLM_MODEL` | OpenRouter model id, `openai/gpt-5.6-luna` |
 | `LLM_API_KEY` | Required OpenRouter API key |
 | `WEB_FETCH_ALLOWED_HOSTS` | Optional comma-separated exact `host:port` exceptions for trusted private/local page reads; public hosts need no entry |
 | `GMAIL_USER` | Dedicated agent Gmail account |
