@@ -15,7 +15,7 @@ class Settings(BaseSettings):
 
     # LLM — OpenRouter's OpenAI-compatible API
     llm_base_url: str = "https://openrouter.ai/api/v1"
-    llm_model: str = "openai/gpt-5.6-luna"
+    llm_model: str = "openai/gpt-6-luna"
     llm_api_key: str = ""
     web_fetch_allowed_hosts: str = ""
 
