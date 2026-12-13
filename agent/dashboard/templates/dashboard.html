@@ -193,6 +193,13 @@
       .button-muted {
         color: var(--muted);
       }
+      .button-danger {
+        color: var(--rust);
+      }
+      .button-danger:hover {
+        border-color: var(--rust);
+        background: var(--rust-soft);
+      }
       .notice,
       .run-banner {
         margin: 0 0 18px;
@@ -645,7 +652,7 @@
             <div class="eyebrow">A calmer way to keep up</div>
             <h1>One useful read,<br />not another feed.</h1>
             <p class="hero-copy">
-              A once-daily brief across your RSS feeds and subreddits. Your
+              A once-daily brief across your RSS and Atom feeds. Your
               reactions and preferences shape what rises to the top next time.
             </p>
           </div>
@@ -769,7 +776,7 @@
                 <li>Recent feed items were checked for duplicates and compared across all active sources.</li>
                 <li>Selection favors likely relevance, novelty, source/topic coverage, and your saved feedback.</li>
                 <li>Each included story has a short reason; the importance score is a relative ranking, not a fact score.</li>
-                <li>Only RSS/subreddit titles and excerpts were sent for selection, not full article pages.</li>
+                <li>Only RSS/Atom titles and excerpts were sent for selection, not full article pages.</li>
               </ul>
               {% if digest.run.candidate_count %}
               <p>
@@ -845,12 +852,12 @@
               id="source-import"
               name="urls"
               maxlength="15000"
-              placeholder="Paste Feedly share links, RSS/Atom URLs, or subreddit URLs — one per line"
+              placeholder="Paste Feedly share links or RSS/Atom URLs — one per line"
               required
             ></textarea>
             <p class="field-help">
-              Feedly links are converted to their underlying feed. Reddit subreddit
-              URLs are polled through RSS. You can paste up to 30 sources at once.
+              Feedly links are converted to their underlying feed. You can paste up
+              to 30 sources at once.
             </p>
             <button class="button" type="submit">Import sources</button>
           </form>
@@ -877,6 +884,15 @@
                     {% if source.enabled %}Pause{% else %}Re-enable{% endif %}
                   </button>
                 </form>
+                <form
+                  method="post"
+                  action="/sources/{{ source.id }}/delete"
+                  onsubmit="return confirm('Stop checking this source and remove it from the list? Previous digest history will be kept.');"
+                >
+                  <button class="button button-small button-danger" type="submit">
+                    Delete
+                  </button>
+                </form>
               </div>
               <details class="source-edit">
                 <summary>Edit name or URL</summary>
@@ -894,7 +910,7 @@
                       />
                     </div>
                     <div>
-                      <label for="url-{{ source.id }}">Feed or subreddit URL</label>
+                      <label for="url-{{ source.id }}">Feed URL</label>
                       <input
                         id="url-{{ source.id }}"
                         type="url"
@@ -915,6 +931,8 @@
           <div class="selection-footnote">
             Source URLs are fetched as public RSS/Atom. Private network destinations
             remain blocked unless explicitly allowed in server configuration.
+            Deleting a source stops future checks and hides it here; previous digest
+            history is kept, and importing its URL again restores it.
           </div>
         </section>
 

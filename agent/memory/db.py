@@ -13,6 +13,8 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    inspect,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -40,6 +42,7 @@ class FeedSource(Base):
     last_checked = Column(DateTime, nullable=True)
     last_error = Column(Text, default="")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    deleted_at = Column(DateTime, nullable=True)
 
 
 class FeedItem(Base):
@@ -137,6 +140,22 @@ class DigestProfile(Base):
 def init_db() -> None:
     Path(settings.db_path).parent.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(engine)
+    inspector = inspect(engine)
+    if "feed_sources" in inspector.get_table_names():
+        columns = {column["name"] for column in inspector.get_columns("feed_sources")}
+        if "deleted_at" not in columns:
+            with engine.begin() as connection:
+                connection.execute(
+                    text("ALTER TABLE feed_sources ADD COLUMN deleted_at DATETIME")
+                )
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE feed_sources "
+                    "SET enabled = 0, deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP) "
+                    "WHERE kind = 'reddit' AND deleted_at IS NULL"
+                )
+            )
 
 
 def get_session() -> Session:

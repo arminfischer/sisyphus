@@ -1,14 +1,14 @@
 # Sisyphus Daily Digest
 
-A small, self-hosted dashboard that checks RSS/Atom feeds and subreddit RSS once a
-day, then builds a concise, personalized reading list. The goal is a useful
+A small, self-hosted dashboard that checks RSS/Atom feeds once a day, then builds
+a concise, personalized reading list. The goal is a useful
 5–10-minute daily read, not an endless feed.
 
 ## What it does
 
 - Checks enabled sources daily (default: 08:00 UTC); a first run starts on initial
   setup if there is no digest for today.
-- Imports RSS/Atom URLs, Feedly subscription links, and Reddit subreddit URLs.
+- Imports RSS/Atom URLs and Feedly subscription links.
 - Removes repeated links, gives GPT-6 Luna a bounded set of recent candidates,
   and shows why each story was selected or skipped.
 - Lets you mark a story **Useful** or **Less like this**, and save a short
@@ -22,14 +22,15 @@ selection factors but does not expose private chain-of-thought.
 
 ## Sources included on first start
 
-The following sources are added only when the database has no feed sources yet:
+The following sources are added on a fresh database, or when only legacy Reddit
+sources are present:
 
-- Reddit: `r/ableton`, `r/EcoUplift`, `r/Munich`, `r/UpliftingNews`
 - The Conversation UK articles, TLDR Newsletter, Hunter Jerusalem, Inogic,
   Microsoft Dynamics CRM, and Nishant Rana
 
-The Feedly links are converted to their underlying RSS/Atom URLs. Reddit
-subreddit links are polled through Reddit's RSS endpoint.
+The Feedly links are converted to their underlying RSS/Atom URLs. Previously
+configured Reddit sources are disabled and hidden on startup; their old digest
+history remains in the database.
 
 ## Configuration
 
@@ -105,12 +106,14 @@ Stop the service before copying SQLite files. `fetch-prod-db.ps1` and
 
 ## Dashboard workflow
 
-1. Paste one or more RSS/Atom URLs, Feedly links, or subreddit URLs into
-   **Quick import** (one per line).
+1. Paste one or more RSS/Atom URLs or Feedly links into **Quick import** (one per
+   line). RSS/Atom sources use their feed title as the display name when available.
 2. Use **Build digest now** or let the daily schedule run.
 3. Read the short selection reason on each story. Expand **How selection worked**
    to see excluded stories, deferred candidates, source errors, and token usage.
-4. Mark stories Useful/Less like this or add a preference such as “prioritize
+4. Pause or delete sources as needed; deleting hides the source and stops future
+   checks but keeps previous digest history. Importing its URL again restores it.
+5. Mark stories Useful/Less like this or add a preference such as “prioritize
    Munich events; fewer generic headlines.” Future selection calls include this
    feedback.
 

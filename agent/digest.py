@@ -171,7 +171,10 @@ def _refresh_sources() -> list[dict[str, str]]:
     with get_session() as session:
         sources = (
             session.query(FeedSource)
-            .filter(FeedSource.enabled.is_(True))
+            .filter(
+                FeedSource.enabled.is_(True),
+                FeedSource.deleted_at.is_(None),
+            )
             .order_by(FeedSource.id)
             .all()
         )
@@ -252,6 +255,7 @@ def _load_candidates() -> tuple[
                 FeedItem.processed_at.is_(None),
                 FeedItem.fetched_at < cutoff,
                 FeedSource.enabled.is_(True),
+                FeedSource.deleted_at.is_(None),
             )
             .all()
         )
@@ -271,6 +275,7 @@ def _load_candidates() -> tuple[
                 FeedItem.processed_at.is_(None),
                 FeedItem.fetched_at >= cutoff,
                 FeedSource.enabled.is_(True),
+                FeedSource.deleted_at.is_(None),
             )
             .order_by(FeedItem.published_at.desc(), FeedItem.fetched_at.desc())
             .all()
@@ -392,7 +397,7 @@ def _build_prompts(
     feedback: dict[str, list[str]],
 ) -> tuple[str, str, list[dict[str, Any]]]:
     system_prompt = (
-        "You create a concise, high-signal daily digest from RSS and subreddit feed "
+        "You create a concise, high-signal daily digest from RSS and Atom feed "
         "metadata. Select genuinely useful, novel stories for this user; source topics, "
         "the user's explicit preference, and their past positive/negative feedback are "
         "the only personalization signals. Give broad source/topic coverage and include "
@@ -666,7 +671,10 @@ def _quiet_day_intro(source_errors: list[dict[str, str]]) -> str:
     with get_session() as session:
         active_sources = (
             session.query(FeedSource.id)
-            .filter(FeedSource.enabled.is_(True))
+            .filter(
+                FeedSource.enabled.is_(True),
+                FeedSource.deleted_at.is_(None),
+            )
             .count()
         )
     if not active_sources:

@@ -8,7 +8,11 @@ from agent.digest import (
     _parse_selection,
     _shortlist_candidates,
 )
-from agent.feeds import normalize_source_url, parse_feed
+from agent.feeds import (
+    normalize_source_url,
+    parse_feed,
+    parse_feed_title,
+)
 
 
 class SourceNormalizationTests(unittest.TestCase):
@@ -20,13 +24,9 @@ class SourceNormalizationTests(unittest.TestCase):
         self.assertEqual(source.url, "https://example.com/updates.atom")
         self.assertEqual(source.kind, "rss")
 
-    def test_converts_subreddit_url_to_rss(self):
-        source = normalize_source_url("https://www.reddit.com/r/Munich/")
-        self.assertEqual(
-            source.url,
-            "https://www.reddit.com/r/Munich/.rss?sort=new",
-        )
-        self.assertEqual(source.kind, "reddit")
+    def test_rejects_reddit_subreddit_url(self):
+        with self.assertRaisesRegex(ValueError, "Reddit sources are no longer supported"):
+            normalize_source_url("https://www.reddit.com/r/Munich/")
 
     def test_rejects_unsafe_source_schemes_and_credentials(self):
         for value in ("file:///etc/passwd", "https://user:pass@example.com/feed"):
@@ -35,6 +35,19 @@ class SourceNormalizationTests(unittest.TestCase):
 
 
 class FeedParsingTests(unittest.TestCase):
+    def test_extracts_the_feed_title_for_source_import(self):
+        xml = """<rss><channel>
+          <title>The Real Feed Name</title>
+          <item><title>A story</title></item>
+        </channel></rss>"""
+        self.assertEqual(parse_feed_title(xml), "The Real Feed Name")
+
+    def test_extracts_atom_title_for_source_import(self):
+        xml = """<feed xmlns="http://www.w3.org/2005/Atom">
+          <title>The Atom Feed</title>
+        </feed>"""
+        self.assertEqual(parse_feed_title(xml), "The Atom Feed")
+
     def test_parses_atom_and_strips_embedded_html(self):
         xml = """<?xml version="1.0"?>
         <feed xmlns="http://www.w3.org/2005/Atom">

@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from concurrent.futures import as_completed, ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -18,7 +19,13 @@ from agent.digest import (
     save_item_feedback,
     save_user_preference,
 )
-from agent.feeds import ensure_initial_sources, normalize_source_url
+from agent.feeds import (
+    FeedFetchError,
+    SourceSpec,
+    ensure_initial_sources,
+    fetch_feed_title,
+    normalize_source_url,
+)
 from agent.memory.db import (
     Digest,
     DigestDecision,
@@ -68,6 +75,7 @@ def _dashboard_context(
     with get_session() as session:
         sources = (
             session.query(FeedSource)
+            .filter(FeedSource.deleted_at.is_(None))
             .order_by(FeedSource.enabled.desc(), FeedSource.name.collate("NOCASE"))
             .all()
         )
@@ -285,6 +293,7 @@ def import_sources(urls: str = Form(...)):
     restored = 0
     duplicates = 0
     errors: list[str] = []
+    title_specs: dict[str, tuple[SourceSpec, int | None]] = {}
     with get_session() as session:
         for line in lines:
             try:
@@ -298,14 +307,85 @@ def import_sources(urls: str = Form(...)):
                 .first()
             )
             if existing is not None:
-                if not existing.enabled:
+                if (
+                    spec.kind == "rss"
+                    and existing.name.strip().casefold() == spec.name.casefold()
+                ):
+                    title_specs.setdefault(spec.url, (spec, existing.id))
+                if existing.deleted_at is not None:
+                    existing.deleted_at = None
+                    existing.enabled = True
+                    existing.last_error = ""
+                    restored += 1
+                elif not existing.enabled:
                     existing.enabled = True
                     restored += 1
                 else:
                     duplicates += 1
                 continue
+            title_specs.setdefault(spec.url, (spec, None))
+        session.commit()
+
+    title_names: dict[str, str] = {}
+    rss_specs = {
+        url: spec_data
+        for url, spec_data in title_specs.items()
+        if spec_data[0].kind == "rss"
+    }
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = {
+            executor.submit(fetch_feed_title, spec.url): (url, spec)
+            for url, (spec, _source_id) in rss_specs.items()
+        }
+        for future in as_completed(futures):
+            url, spec = futures[future]
+            try:
+                title_names[url] = future.result()
+            except (FeedFetchError, ValueError) as exc:
+                errors.append(f"{spec.name}: feed title unavailable ({exc})")
+
+    with get_session() as session:
+        for url, (spec, source_id) in title_specs.items():
+            resolved_name = title_names.get(url, spec.name)
+            if source_id is not None:
+                source = session.get(FeedSource, source_id)
+                if (
+                    source is not None
+                    and source.deleted_at is None
+                    and source.name.strip().casefold() == spec.name.casefold()
+                ):
+                    source.name = resolved_name
+                continue
+
+            existing = (
+                session.query(FeedSource)
+                .filter(FeedSource.url == spec.url)
+                .first()
+            )
+            if existing is not None:
+                if existing.deleted_at is not None:
+                    existing.deleted_at = None
+                    existing.enabled = True
+                    existing.last_error = ""
+                    restored += 1
+                elif not existing.enabled:
+                    existing.enabled = True
+                    restored += 1
+                else:
+                    duplicates += 1
+                if (
+                    existing.kind == "rss"
+                    and existing.name.strip().casefold() == spec.name.casefold()
+                ):
+                    existing.name = resolved_name
+                continue
+
             session.add(
-                FeedSource(name=spec.name, url=spec.url, kind=spec.kind)
+                FeedSource(
+                    name=resolved_name,
+                    url=spec.url,
+                    kind=spec.kind,
+                )
             )
             imported += 1
         session.commit()
@@ -314,7 +394,7 @@ def import_sources(urls: str = Form(...)):
     kind = "success"
     if errors:
         kind = "error"
-        summary += " Invalid entries: " + " | ".join(errors[:4])
+        summary += " Import notes: " + " | ".join(errors[:4])
     return RedirectResponse(
         url=f"/?notice={quote(summary)}&notice_type={kind}#sources",
         status_code=303,
@@ -333,7 +413,7 @@ def edit_source(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     with get_session() as session:
         source = session.get(FeedSource, source_id)
-        if source is None:
+        if source is None or source.deleted_at is not None:
             raise HTTPException(status_code=404, detail="Source not found.")
         collision = (
             session.query(FeedSource.id)
@@ -354,11 +434,26 @@ def edit_source(
 def toggle_source(source_id: int):
     with get_session() as session:
         source = session.get(FeedSource, source_id)
-        if source is None:
+        if source is None or source.deleted_at is not None:
             raise HTTPException(status_code=404, detail="Source not found.")
         source.enabled = not source.enabled
         session.commit()
     return RedirectResponse(url="/#sources", status_code=303)
+
+
+@app.post("/sources/{source_id}/delete")
+def delete_source(source_id: int):
+    with get_session() as session:
+        source = session.get(FeedSource, source_id)
+        if source is None or source.deleted_at is not None:
+            raise HTTPException(status_code=404, detail="Source not found.")
+        source.enabled = False
+        source.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        session.commit()
+    return RedirectResponse(
+        url="/?notice=Source+deleted.+Previous+digest+history+is+kept#sources",
+        status_code=303,
+    )
 
 
 @app.post("/feedback")
@@ -414,7 +509,12 @@ def run_status():
 def health():
     with get_session() as session:
         active_sources = (
-            session.query(FeedSource).filter(FeedSource.enabled.is_(True)).count()
+            session.query(FeedSource)
+            .filter(
+                FeedSource.enabled.is_(True),
+                FeedSource.deleted_at.is_(None),
+            )
+            .count()
         )
         latest = session.query(DigestRun).order_by(DigestRun.id.desc()).first()
     return {

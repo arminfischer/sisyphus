@@ -18,7 +18,6 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
-from agent.config import settings
 from agent.memory.db import FeedSource, get_session
 from agent.tools.web_page import (
     _PinnedNetworkBackend,
@@ -34,10 +33,6 @@ _MAX_ENTRIES = 100
 _TRACKING_QUERY_KEYS = {"fbclid", "gclid", "ref", "source"}
 
 INITIAL_SOURCES = (
-    ("Ableton", "https://www.reddit.com/r/ableton/"),
-    ("EcoUplift", "https://www.reddit.com/r/EcoUplift/"),
-    ("Munich", "https://www.reddit.com/r/Munich/"),
-    ("Uplifting News", "https://www.reddit.com/r/UpliftingNews/"),
     (
         "The Conversation",
         "https://theconversation.com/uk/home-page/articles.atom",
@@ -149,15 +144,9 @@ def normalize_source_url(value: str) -> SourceSpec:
     host = parsed.hostname.lower() if parsed.hostname else ""
 
     if host == "reddit.com" or host.endswith(".reddit.com"):
-        match = re.match(r"^/r/([A-Za-z0-9_]+)(?:/|$)", parsed.path)
-        if match:
-            subreddit = match.group(1)
-            path = f"/r/{subreddit}/.rss"
-            query = parsed.query or "sort=new"
-            candidate = urlunsplit(
-                ("https", "www.reddit.com", path, query, "")
-            )
-            return SourceSpec(f"r/{subreddit}", candidate, "reddit")
+        raise ValueError(
+            "Reddit sources are no longer supported. Import an RSS or Atom feed instead."
+        )
 
     host_label = host.removeprefix("www.")
     path_label = parsed.path.rstrip("/").rsplit("/", 1)[-1]
@@ -167,7 +156,7 @@ def normalize_source_url(value: str) -> SourceSpec:
 
 def ensure_initial_sources() -> None:
     with get_session() as session:
-        if session.query(FeedSource.id).first():
+        if session.query(FeedSource.id).filter(FeedSource.kind != "reddit").first():
             return
         for name, url in INITIAL_SOURCES:
             spec = normalize_source_url(url)
@@ -273,12 +262,40 @@ def parse_feed(document: bytes | str, feed_url: str) -> list[FeedEntry]:
     return parsed_entries
 
 
-def fetch_feed(feed_url: str) -> list[FeedEntry]:
+def parse_feed_title(document: bytes | str) -> str:
+    try:
+        root = ET.fromstring(document)
+    except ET.ParseError as exc:
+        raise ValueError("Response is not valid RSS/Atom XML.") from exc
+
+    root_name = _local_name(root.tag)
+    if root_name == "feed":
+        title_element = _child(root, "title")
+    elif root_name in {"rss", "rdf"}:
+        channel = _child(root, "channel")
+        title_element = _child(channel, "title") if channel is not None else None
+    else:
+        raise ValueError("Response is not an RSS or Atom feed.")
+
+    title = _element_text(title_element)
+    if not title:
+        raise ValueError("Feed does not provide a title.")
+    return title[:256]
+
+
+def _fetch_document(
+    feed_url: str,
+    *,
+    timeout_seconds: float = 20.0,
+) -> tuple[str, str]:
     current_url = feed_url
     backend = _PinnedNetworkBackend()
     try:
         with httpx.Client(
-            timeout=httpx.Timeout(20.0, connect=5.0),
+            timeout=httpx.Timeout(
+                timeout_seconds,
+                connect=min(5.0, timeout_seconds),
+            ),
             follow_redirects=False,
             trust_env=False,
             transport=_PinnedTransport(backend),
@@ -314,7 +331,10 @@ def fetch_feed(feed_url: str) -> list[FeedEntry]:
                             )
                         body.extend(chunk)
                     encoding = response.encoding or "utf-8"
-                return parse_feed(bytes(body).decode(encoding, errors="replace"), current_url)
+                return (
+                    bytes(body).decode(encoding, errors="replace"),
+                    current_url,
+                )
     except httpx.TimeoutException as exc:
         raise FeedFetchError("Feed request timed out.") from exc
     except httpx.HTTPStatusError as exc:
@@ -324,3 +344,15 @@ def fetch_feed(feed_url: str) -> list[FeedEntry]:
         raise FeedFetchError(f"Feed request failed: {type(exc).__name__}.") from exc
 
     raise FeedFetchError("Feed redirect limit reached.")
+
+
+def fetch_feed(feed_url: str) -> list[FeedEntry]:
+    document, final_url = _fetch_document(feed_url)
+    return parse_feed(document, final_url)
+
+
+def fetch_feed_title(feed_url: str) -> str:
+    document, _final_url = _fetch_document(feed_url, timeout_seconds=5.0)
+    return parse_feed_title(document)
+
+
