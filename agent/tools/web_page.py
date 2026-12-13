@@ -7,7 +7,6 @@ from urllib.parse import urljoin, urlsplit
 
 import httpcore
 import httpx
-from langchain_core.tools import tool
 
 from agent.config import settings
 
@@ -249,7 +248,6 @@ def _allowed_url(url: str, backend: _PinnedNetworkBackend) -> tuple[bool, str]:
     return True, ""
 
 
-@tool
 def read_webpage(url: str) -> str:
     """Fetch a text, HTML, JSON, or XML page from a public host or trusted local host.
 

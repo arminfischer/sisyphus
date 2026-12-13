@@ -1,276 +1,121 @@
-# Sisyphus
+# Sisyphus Daily Digest
 
-A persistent research agent. Runs on a schedule in Docker, uses OpenRouter's GPT-6 Luna model, builds a growing memory database, and communicates via email and dashboard chat.
+A small, self-hosted dashboard that checks RSS/Atom feeds and subreddit RSS once a
+day, then builds a concise, personalized reading list. The goal is a useful
+5–10-minute daily read, not an endless feed.
 
----
+## What it does
 
-## Architecture
+- Checks enabled sources daily (default: 08:00 UTC); a first run starts on initial
+  setup if there is no digest for today.
+- Imports RSS/Atom URLs, Feedly subscription links, and Reddit subreddit URLs.
+- Removes repeated links, gives GPT-6 Luna a bounded set of recent candidates,
+  and shows why each story was selected or skipped.
+- Lets you mark a story **Useful** or **Less like this**, and save a short
+  preference note for later digests.
+- Keeps source health, digest history, feedback, and token/cost estimates in the
+  local SQLite database. It does not send email.
 
-```
-[OpenRouter — openai/gpt-6-luna]
-    ↕ HTTPS API
-[Research host — Docker]
-  ├── sisyphus agent  (LangGraph research loop)
-  ├── ChromaDB        (semantic vector memory, embedded)
-  ├── SQLite          (goals, research log, email history)
-    └── FastAPI         (objective and research dashboard, port 7070)
-        ↕
-[Gmail SMTP/IMAP → your inbox]
-```
+The selection call receives feed titles and short excerpts, not full article
+pages. Source text is treated as untrusted data. The dashboard explains the
+selection factors but does not expose private chain-of-thought.
 
----
+## Sources included on first start
 
-## LLM Stack
+The following sources are added only when the database has no feed sources yet:
 
-The agent uses OpenRouter's OpenAI-compatible API with the `openai/gpt-6-luna` model.
+- Reddit: `r/ableton`, `r/EcoUplift`, `r/Munich`, `r/UpliftingNews`
+- The Conversation UK articles, TLDR Newsletter, Hunter Jerusalem, Inogic,
+  Microsoft Dynamics CRM, and Nishant Rana
 
-| Role | Model |
-|---|---|
-| Primary reasoning + tool use | `openai/gpt-6-luna` |
-
-Set `LLM_BASE_URL=https://openrouter.ai/api/v1` and `LLM_MODEL=openai/gpt-6-luna` in `.env`. Create an API key at [OpenRouter](https://openrouter.ai/settings/keys) and set `LLM_API_KEY`; keep the key out of source control.
-
----
-
-## Project Structure
-
-```
-sisyphus/
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
-├── .env.example
-├── publish.ps1              # deploy to Synology
-├── fetch-prod-db.ps1         # copy production SQLite to local data/
-├── push-prod-db.ps1          # copy local SQLite to production
-├── data/
-│   └── (sqlite db + chroma vectors — created at runtime)
-└── agent/
-    ├── config.py            # all settings (pydantic-settings + .env)
-    ├── goals.py             # goal CRUD + LLM-driven updates from feedback
-    ├── research_runner.py   # shared scheduled/manual run coordinator
-    ├── email_handler.py     # Gmail SMTP send + IMAP receive
-    ├── graph.py             # LangGraph agent loop
-    ├── main.py              # scheduler (APScheduler) + startup checks
-    ├── memory/
-    │   ├── db.py            # SQLite schema (goals, research, email, run, and chat history)
-    │   └── vector.py        # ChromaDB semantic memory
-    ├── tools/
-    │   ├── web_search.py    # DuckDuckGo (no API key required)
-    │   └── pdf_reader.py    # fetch + extract text from PDF URLs
-    └── dashboard/
-        ├── app.py           # FastAPI dashboard and objective controls
-        └── templates/
-            ├── dashboard.html
-            ├── chat.html
-            └── research_detail.html
-```
-
----
+The Feedly links are converted to their underlying RSS/Atom URLs. Reddit
+subreddit links are polled through Reddit's RSS endpoint.
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill in your values:
+Copy `.env.example` to `.env` and set your OpenRouter key:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Key variables:
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | OpenAI-compatible API endpoint |
+| `LLM_MODEL` | `openai/gpt-6-luna` | Digest selection and summarization model |
+| `LLM_API_KEY` | — | OpenRouter API key |
+| `LLM_DAILY_BUDGET_USD` | `0.02` | Maximum reserved LLM spend per UTC day |
+| `LLM_INPUT_USD_PER_MILLION` | `0.10` | Input rate used for budget reservations |
+| `LLM_OUTPUT_USD_PER_MILLION` | `0.50` | Output rate used for budget reservations |
+| `DIGEST_HOUR` | `8` | Daily run hour in UTC |
+| `DASHBOARD_PORT` | `7070` | Web dashboard port |
+| `WEB_FETCH_ALLOWED_HOSTS` | empty | Optional exact `host:port` exceptions for trusted private feeds |
 
-| Variable | Description |
-| --- | --- |
-| `LLM_BASE_URL` | OpenRouter API endpoint, `https://openrouter.ai/api/v1` |
-| `LLM_MODEL` | OpenRouter model id, `openai/gpt-6-luna` |
-| `LLM_API_KEY` | Required OpenRouter API key |
-| `WEB_FETCH_ALLOWED_HOSTS` | Optional comma-separated exact `host:port` exceptions for trusted private/local page reads; public hosts need no entry |
-| `GMAIL_USER` | Dedicated agent Gmail account |
-| `GMAIL_APP_PASSWORD` | Gmail App Password (see below) |
-| `NOTIFY_EMAIL` | Where to send reports and feedback requests |
-| `DASHBOARD_PORT` | Dashboard port (default: `7070`) |
-| `RESEARCH_INTERVAL_MINUTES` | How often scheduled research runs (default: `1440`, once daily) |
-| `INBOX_CHECK_INTERVAL_MINUTES` | How often the inbox is polled (default: `15`) |
-| `DAILY_REPORT_HOUR` | UTC hour for the daily report email (default: `8`) |
+The default rates match the GPT-6 Luna listing on
+[OpenRouter](https://openrouter.ai/openai/gpt-6-luna); update the rate variables if
+pricing changes. Each request is capped at 30,000 prompt characters and 2,500
+completion tokens. The budget reservation conservatively estimates the request
+before sending it, and actual token usage/cost is shown in the digest when
+available. With the default rates this leaves room below the two-cent daily cap.
 
-### Gmail App Password setup
+Public feed hosts are fetched with DNS validation and pinned connections.
+Private/local destinations are blocked unless their exact `host:port` is listed
+in `WEB_FETCH_ALLOWED_HOSTS`.
 
-1. Create a dedicated Gmail account for the agent (e.g. `sisyphus.agent@gmail.com`)
-2. Google Account → **Security** → **2-Step Verification** (must be enabled) → **App Passwords**
-3. Generate a password, paste it into `GMAIL_APP_PASSWORD`
-
-> No paid Proton Mail plan or mail server required.
-
----
-
-## Local Development
-
-Run the agent locally with a Python virtual environment before deploying.
+## Run locally
 
 ```powershell
-cd c:\Users\Armin\vs\sisyphus
-
-# Create and activate virtual environment
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-
-# Install dependencies
 pip install -r requirements.txt
-
-# Run
 python -m agent.main
 ```
 
-Data is stored in `./data/` locally (SQLite, ChromaDB) — no Docker needed.  
-Dashboard: [http://localhost:7070](http://localhost:7070)
+Open [http://localhost:7070](http://localhost:7070). The dashboard can build a
+digest immediately, import or pause sources, edit their names/URLs, review
+selection decisions, and save feedback.
 
-### Useful one-liners
+To run only the dashboard during development:
 
 ```powershell
-# Dashboard only (with hot-reload)
 python -m uvicorn agent.dashboard.app:app --reload --port 7070
-
-# Trigger one research cycle manually
-python -c "
-from agent.graph import run_research_cycle
-summary, needs_fb = run_research_cycle({'id':1,'title':'test','description':'what is LangGraph?'})
-print(summary[:500])
-"
-
-# Test email sending
-python -c "from agent.email_handler import send_test_email; send_test_email()"
-
-# Check inbox for unread feedback
-python -c "from agent.email_handler import fetch_unread_feedback; print(fetch_unread_feedback())"
-
-# Wipe local data and start fresh
-Remove-Item -Recurse data\
 ```
 
----
+## Docker deployment
 
-## Docker Deployment (Synology)
-
-```bash
+```powershell
 docker compose build
 docker compose up -d
 ```
 
-Dashboard: `http://nas-ip:7070`  
-Logs: `docker logs -f sisyphus`
+The dashboard is available at `http://nas-ip:7070`. Docker persists SQLite data
+under `./data`; the existing database is extended with digest tables and its
+older goal/research history is not deleted.
 
-The Compose bind mount persists SQLite and ChromaDB in `/volume1/docker/sisyphus/data` on the NAS, visible from Windows at `D:\sisyphus\data`. It is not copied from the local workspace during publishing, so NAS data stays separate and survives container rebuilds.
-
----
-
-## Publishing to Synology
-
-Use `publish.ps1` to sync code and restart the container on the NAS:
+The existing Synology publishing and database-sync scripts remain available:
 
 ```powershell
 .\publish.ps1
-```
-
-What it does:
-
-1. `robocopy` — copies changed files directly to the mapped NAS share at `D:\sisyphus` (skips `.env`, `data/`, `*.db`)
-2. SSH — runs `docker compose down && build --no-cache && up -d` in `/volume1/docker/sisyphus`
-
-**One-time SSH prereqs:**
-
-```powershell
-# Optional: avoid the SSH login prompt; sudo may still request a password
-ssh-copy-id armin@192.168.2.117
-```
-
-Windows OpenSSH (`ssh.exe`) must be available. The `D:` drive must be mapped to the Synology `docker` share; no local `rsync`, `scp`, or `tar` installation is required.
-The remote command uses `ssh -tt` so `sudo` can prompt in the terminal when needed.
-
-The live `data/` directory and `.env` on the NAS are **never overwritten** by the publish script.
-
-### Production database sync
-
-The database scripts use the mapped `D:\sisyphus` share directly; SSH is not needed for file transfer.
-
-```powershell
-# Copy production data/sisyphus.db to local data/
 .\fetch-prod-db.ps1
-
-# Copy local data/sisyphus.db to production
 .\push-prod-db.ps1
 ```
 
-Stop both the local agent and the production container before copying SQLite files. Fetch asks before replacing an existing local database and saves a timestamped `.bak` copy. Push asks before replacing production, saves the current production database and any WAL/SHM sidecars beside it, then copies the local database. Both scripts accept `-TargetPath` and `-LocalPath`. These scripts transfer SQLite only; ChromaDB vector memory remains on the NAS.
+Stop the service before copying SQLite files. `fetch-prod-db.ps1` and
+`push-prod-db.ps1` retain their existing backup and confirmation behavior.
 
----
+## Dashboard workflow
 
-## How Sisyphus Works
+1. Paste one or more RSS/Atom URLs, Feedly links, or subreddit URLs into
+   **Quick import** (one per line).
+2. Use **Build digest now** or let the daily schedule run.
+3. Read the short selection reason on each story. Expand **How selection worked**
+   to see excluded stories, deferred candidates, source errors, and token usage.
+4. Mark stories Useful/Less like this or add a preference such as “prioritize
+   Munich events; fewer generic headlines.” Future selection calls include this
+   feedback.
 
-### Scheduler loop
-
-| Job | Frequency | Action |
-| --- | --- | --- |
-| `check_inbox` | Every 15 min | Polls Gmail IMAP for replies; passes content to LLM → updates goals |
-| `run_research` | Once daily by default | Runs active goals, starting with never-researched or oldest-researched objectives |
-| `send_report` | Daily at 08:00 UTC | Compiles and emails a summary of recent research |
-
-### Research cycle (LangGraph)
-
-```
-agent → (tool calls?) → tools → agent
-    → (turn budget reached) → synthesize → critique
-    → (insufficient?) → bounded research pass
-    → (sufficient or review limit reached) → store → END
-```
-
-The agent plans, calls `web_search` / `read_pdf` as needed, then writes findings to ChromaDB (semantic memory) and SQLite (research log).
-
-A **self-critique** step runs before results are stored: an independent LLM call reviews the summary against the goal and its rationale. Each pass has a 12-turn research budget; reaching it triggers a synthesis rather than storing a partial tool-call response. If review finds gaps, the agent gets another bounded pass, up to 2 critique retries. Objectives remain active across scheduled runs, with previous research used as a baseline.
-
-For a URL supplied directly in a goal, the agent can use `read_webpage` to fetch HTML, JSON, XML, CSV, or plain text from any publicly routable host. DNS results are validated and pinned to prevent a public hostname from resolving to a private address; redirects are checked independently. Local/private services remain blocked unless their exact host and port are listed in `WEB_FETCH_ALLOWED_HOSTS`. For example, `http://192.168.2.138:3030/` is enabled by `WEB_FETCH_ALLOWED_HOSTS=192.168.2.138:3030`. The tool extracts page text, ignores scripts, caps response size, and treats page content as untrusted evidence rather than instructions.
-
-### Memory
-
-- **ChromaDB** — semantic vector store; past research is retrieved by similarity and injected into every new research cycle's system prompt
-- **SQLite** — structured log of all goals, research entries, and sent/received emails
-
-### Goal management
-
-Goals are stored in SQLite and managed through the dashboard UI, chat, or email.
-
-Each goal has:
-
-- **Title** — short label
-- **Description** — what to research or track
-- **Rationale** — *why* the agent should pursue this goal and the approach it implies; displayed prominently next to the goal so the agent's direction is transparent
-- **Priority** — 1–9 (higher = more important)
-
-To add or change goals:
-
-- **Dashboard UI** — create, edit, pause/resume, or delete goals directly at [http://localhost:7070](http://localhost:7070). Each objective shows its priority, research count, and last worked time.
-- **Email the agent** — reply to any of its emails with instructions. The agent parses the intent with the LLM and will **create new goals** for new topics/intents, or update/deactivate existing goals as appropriate.
-
----
-
-## Dashboard
-
-Web UI at `http://nas-ip:7070`:
-
-- Research desk with active/paused objectives, edit controls, per-goal run buttons, and run-all
-- Live progress for scheduled and manual runs, including the current objective
-- Searchable research log with objective filtering and linked full reports
-- Persistent Ask/Steer chat: use **All goals** for cross-objective questions or open **Chat** on an objective for its own history and research context; Ask lists goals from SQLite and cites report findings, while Steer updates goals or accepts `run all`, `run this goal`, `run goal <id>`, and exact goal titles
-- Recent run history, sent email, cadence, and memory document count
-
-API endpoints:
-
-| Endpoint | Description |
-| --- | --- |
-| `GET /goals` | Active goals as JSON |
-| `GET /log?limit=20` | Research log as JSON |
-| `GET /memory/search?q=...` | Semantic memory search |
-| `GET /health` | Health check + memory count |
-| `POST /runs` | Start research for all active goals or one `goal_id` |
-| `GET /runs/status` | Latest run and live progress |
-| `GET /chat` | Chat interface |
-| `POST /chat/send` | Send a chat message (`ask` or `steer` mode); optional `goal_id` scopes its thread and research |
-| `POST /chat/clear` | Clear saved chat history |
+The selector considers at most 60 candidates per run and selects no more than 10
+stories. Additional candidates stay queued for a later digest rather than being
+silently discarded. A busy day may therefore take more than one run to work
+through; the dashboard shows the deferred count. Items that remain unprocessed
+for more than seven days are marked stale and shown among the skipped items.

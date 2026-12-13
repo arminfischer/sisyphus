@@ -1,0 +1,326 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
+import logging
+import re
+from urllib.parse import (
+    parse_qsl,
+    unquote,
+    urlencode,
+    urljoin,
+    urlsplit,
+    urlunsplit,
+)
+import xml.etree.ElementTree as ET
+
+import httpx
+
+from agent.config import settings
+from agent.memory.db import FeedSource, get_session
+from agent.tools.web_page import (
+    _PinnedNetworkBackend,
+    _PinnedTransport,
+    _allowed_url,
+)
+
+log = logging.getLogger("sisyphus.feeds")
+
+_MAX_RESPONSE_BYTES = 1_000_000
+_MAX_REDIRECTS = 3
+_MAX_ENTRIES = 100
+_TRACKING_QUERY_KEYS = {"fbclid", "gclid", "ref", "source"}
+
+INITIAL_SOURCES = (
+    ("Ableton", "https://www.reddit.com/r/ableton/"),
+    ("EcoUplift", "https://www.reddit.com/r/EcoUplift/"),
+    ("Munich", "https://www.reddit.com/r/Munich/"),
+    ("Uplifting News", "https://www.reddit.com/r/UpliftingNews/"),
+    (
+        "The Conversation",
+        "https://theconversation.com/uk/home-page/articles.atom",
+    ),
+    ("TLDR Newsletter", "https://www.tldrnewsletter.com/rss"),
+    ("Hunter Jerusalem", "http://hunterjerusalem.blogspot.com/atom.xml"),
+    (
+        "Inogic",
+        "http://inogic.blogspot.com/feeds/posts/default",
+    ),
+    ("Microsoft Dynamics CRM", "http://blogs.msdn.com/b/crm/rss.aspx"),
+    ("Nishant Rana", "http://nishantrana.wordpress.com/feed/"),
+)
+
+
+@dataclass(frozen=True)
+class SourceSpec:
+    name: str
+    url: str
+    kind: str
+
+
+@dataclass(frozen=True)
+class FeedEntry:
+    external_id: str
+    title: str
+    summary: str
+    url: str
+    published_at: datetime | None
+
+
+class FeedFetchError(ValueError):
+    pass
+
+
+class _HTMLText(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in {"br", "div", "li", "p"}:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"div", "li", "p"}:
+            self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def _plain_text(value: str) -> str:
+    parser = _HTMLText()
+    parser.feed(value)
+    return re.sub(r"\s+", " ", "".join(parser.parts)).strip()
+
+
+def _safe_http_url(value: str, base_url: str | None = None) -> str:
+    value = urljoin(base_url, value.strip()) if base_url else value.strip()
+    try:
+        parsed = urlsplit(value)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError("URL has an invalid port.") from exc
+
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+        raise ValueError("Only absolute HTTP and HTTPS URLs are accepted.")
+    if parsed.username or parsed.password:
+        raise ValueError("URLs containing credentials are not accepted.")
+
+    query = [
+        (key, item)
+        for key, item in parse_qsl(parsed.query, keep_blank_values=True)
+        if key.lower() not in _TRACKING_QUERY_KEYS
+        and not key.lower().startswith("utm_")
+    ]
+    return urlunsplit(
+        (
+            parsed.scheme.lower(),
+            parsed.netloc.lower(),
+            parsed.path or "/",
+            urlencode(query, doseq=True),
+            "",
+        )
+    )
+
+
+def canonical_item_url(value: str) -> str:
+    return _safe_http_url(value)
+
+
+def normalize_source_url(value: str) -> SourceSpec:
+    candidate = value.strip()
+    if not candidate:
+        raise ValueError("Source URL cannot be empty.")
+
+    parsed = urlsplit(candidate)
+    hostname = parsed.hostname.lower() if parsed.hostname else ""
+    if hostname == "feedly.com" or hostname.endswith(".feedly.com"):
+        decoded_path = unquote(parsed.path)
+        if "/content/" in decoded_path:
+            candidate = decoded_path.split("/content/", 1)[1]
+            if candidate.startswith("feed/"):
+                candidate = candidate[len("feed/") :]
+
+    candidate = _safe_http_url(candidate)
+    parsed = urlsplit(candidate)
+    host = parsed.hostname.lower() if parsed.hostname else ""
+
+    if host == "reddit.com" or host.endswith(".reddit.com"):
+        match = re.match(r"^/r/([A-Za-z0-9_]+)(?:/|$)", parsed.path)
+        if match:
+            subreddit = match.group(1)
+            path = f"/r/{subreddit}/.rss"
+            query = parsed.query or "sort=new"
+            candidate = urlunsplit(
+                ("https", "www.reddit.com", path, query, "")
+            )
+            return SourceSpec(f"r/{subreddit}", candidate, "reddit")
+
+    host_label = host.removeprefix("www.")
+    path_label = parsed.path.rstrip("/").rsplit("/", 1)[-1]
+    name = path_label or host_label
+    return SourceSpec(name[:256], candidate, "rss")
+
+
+def ensure_initial_sources() -> None:
+    with get_session() as session:
+        if session.query(FeedSource.id).first():
+            return
+        for name, url in INITIAL_SOURCES:
+            spec = normalize_source_url(url)
+            session.add(FeedSource(name=name, url=spec.url, kind=spec.kind))
+        session.commit()
+
+
+def _local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _child(element: ET.Element, *names: str) -> ET.Element | None:
+    wanted = {name.lower() for name in names}
+    return next(
+        (item for item in list(element) if _local_name(item.tag) in wanted),
+        None,
+    )
+
+
+def _element_text(element: ET.Element | None) -> str:
+    if element is None:
+        return ""
+    return _plain_text("".join(element.itertext()))
+
+
+def _entry_link(element: ET.Element, feed_url: str) -> str:
+    for child in list(element):
+        if _local_name(child.tag) != "link":
+            continue
+        href = child.attrib.get("href")
+        rel = child.attrib.get("rel", "alternate").lower()
+        value = href if href and rel == "alternate" else child.text
+        if value and value.strip():
+            return _safe_http_url(value, feed_url)
+
+    identifier = _element_text(_child(element, "id"))
+    if identifier.startswith(("http://", "https://")):
+        return _safe_http_url(identifier, feed_url)
+    raise ValueError("Feed item has no valid HTTP(S) link.")
+
+
+def _parse_date(value: str) -> datetime | None:
+    if not value:
+        return None
+    parsed: datetime
+    try:
+        parsed = parsedate_to_datetime(value)
+    except (TypeError, ValueError, OverflowError):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def parse_feed(document: bytes | str, feed_url: str) -> list[FeedEntry]:
+    try:
+        root = ET.fromstring(document)
+    except ET.ParseError as exc:
+        raise ValueError("Response is not valid RSS/Atom XML.") from exc
+
+    root_name = _local_name(root.tag)
+    if root_name in {"feed"}:
+        entries = [item for item in list(root) if _local_name(item.tag) == "entry"]
+    elif root_name in {"rss", "rdf"}:
+        entries = [item for item in root.iter() if _local_name(item.tag) == "item"]
+    else:
+        raise ValueError("Response is not an RSS or Atom feed.")
+
+    parsed_entries: list[FeedEntry] = []
+    for element in entries[:_MAX_ENTRIES]:
+        title = _element_text(_child(element, "title"))[:512]
+        if not title:
+            continue
+        try:
+            url = _entry_link(element, feed_url)
+        except ValueError:
+            continue
+
+        external_id = (
+            _element_text(_child(element, "guid", "id"))
+            or url
+        )[:1024]
+        summary = _element_text(
+            _child(element, "description", "summary", "content", "encoded")
+        )[:2000]
+        published_at = _parse_date(
+            _element_text(
+                _child(element, "pubDate", "published", "updated", "date")
+            )
+        )
+        parsed_entries.append(
+            FeedEntry(
+                external_id=external_id,
+                title=title,
+                summary=summary,
+                url=url,
+                published_at=published_at,
+            )
+        )
+    return parsed_entries
+
+
+def fetch_feed(feed_url: str) -> list[FeedEntry]:
+    current_url = feed_url
+    backend = _PinnedNetworkBackend()
+    try:
+        with httpx.Client(
+            timeout=httpx.Timeout(20.0, connect=5.0),
+            follow_redirects=False,
+            trust_env=False,
+            transport=_PinnedTransport(backend),
+        ) as client:
+            for redirect_count in range(_MAX_REDIRECTS + 1):
+                allowed, reason = _allowed_url(current_url, backend)
+                if not allowed:
+                    raise FeedFetchError(reason)
+
+                with client.stream(
+                    "GET",
+                    current_url,
+                    headers={
+                        "Accept": "application/atom+xml,application/rss+xml,"
+                        "application/xml,text/xml;q=0.9,*/*;q=0.1",
+                        "User-Agent": "SisyphusDigest/1.0 (RSS reader)",
+                    },
+                ) as response:
+                    if response.is_redirect:
+                        location = response.headers.get("location")
+                        if not location or redirect_count == _MAX_REDIRECTS:
+                            raise FeedFetchError("Feed redirect limit reached.")
+                        current_url = urljoin(current_url, location)
+                        continue
+
+                    response.raise_for_status()
+                    body = bytearray()
+                    for chunk in response.iter_bytes():
+                        remaining = _MAX_RESPONSE_BYTES - len(body)
+                        if len(chunk) > remaining:
+                            raise FeedFetchError(
+                                f"Feed response exceeded {_MAX_RESPONSE_BYTES} bytes."
+                            )
+                        body.extend(chunk)
+                    encoding = response.encoding or "utf-8"
+                return parse_feed(bytes(body).decode(encoding, errors="replace"), current_url)
+    except httpx.TimeoutException as exc:
+        raise FeedFetchError("Feed request timed out.") from exc
+    except httpx.HTTPStatusError as exc:
+        raise FeedFetchError(f"Feed returned HTTP {exc.response.status_code}.") from exc
+    except httpx.HTTPError as exc:
+        log.warning("Feed request failed for %s: %s", feed_url, type(exc).__name__)
+        raise FeedFetchError(f"Feed request failed: {type(exc).__name__}.") from exc
+
+    raise FeedFetchError("Feed redirect limit reached.")

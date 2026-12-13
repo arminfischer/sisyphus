@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" href="data:," />
-    <title>Sisyphus | Research desk</title>
+    <title>Sisyphus | Daily digest</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -34,26 +35,25 @@
       *::after {
         box-sizing: border-box;
       }
+      html {
+        scroll-behavior: smooth;
+      }
       body {
         margin: 0;
-        background-color: var(--paper);
-        background-image: linear-gradient(
-          90deg,
-          rgba(37, 109, 85, 0.035) 1px,
-          transparent 1px
-        );
+        background:
+          linear-gradient(90deg, rgba(37, 109, 85, 0.035) 1px, transparent 1px),
+          var(--paper);
         background-size: 40px 100%;
         color: var(--ink);
         font-family: var(--sans);
         font-size: 14px;
-        line-height: 1.5;
+        line-height: 1.55;
       }
       a {
         color: inherit;
       }
       button,
       input,
-      select,
       textarea {
         font: inherit;
       }
@@ -61,23 +61,31 @@
       summary {
         cursor: pointer;
       }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid rgba(37, 109, 85, 0.35);
+        outline-offset: 2px;
+      }
       .shell {
-        max-width: 1440px;
+        width: min(1120px, calc(100% - 44px));
         margin: 0 auto;
-        padding: 0 42px 64px;
+        padding-bottom: 64px;
       }
       .topbar {
         min-height: 68px;
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        justify-content: space-between;
         gap: 20px;
         border-bottom: 1px solid var(--line);
       }
       .brand {
         display: flex;
         align-items: center;
-        gap: 11px;
+        gap: 10px;
         text-decoration: none;
       }
       .brand-mark {
@@ -94,120 +102,128 @@
         font-family: var(--serif);
         font-size: 20px;
       }
-      .topbar-right {
-        display: flex;
-        align-items: center;
-        gap: 24px;
-      }
       .nav {
         display: flex;
         gap: 19px;
       }
       .nav a {
         color: var(--muted);
-        text-decoration: none;
         font-size: 13px;
+        text-decoration: none;
       }
-      .nav a[aria-current="page"],
       .nav a:hover {
         color: var(--green);
       }
-      .system-state,
       .eyebrow,
-      .section-kicker,
+      .kicker,
       .metric-label,
-      .entry-meta,
-      .priority {
+      .meta,
+      .priority,
+      .status-label {
         font-family: var(--mono);
-        text-transform: uppercase;
         font-size: 10px;
-        letter-spacing: 0;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
       }
-      .system-state {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: var(--muted);
-      }
-      .dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--green);
-      }
-      .intro {
-        padding: 42px 0 26px;
+      .hero {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: end;
-        gap: 32px;
+        gap: 28px;
+        padding: 48px 0 28px;
       }
-      .eyebrow {
+      .eyebrow,
+      .kicker {
         color: var(--green);
-        display: flex;
-        align-items: center;
-        gap: 9px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
       }
       h1 {
-        margin: 11px 0 0;
+        max-width: 700px;
+        margin-bottom: 10px;
         font-family: var(--serif);
-        font-size: 43px;
+        font-size: clamp(36px, 5vw, 56px);
         font-weight: 500;
-        line-height: 1.1;
+        line-height: 1.04;
       }
-      .intro-date {
-        margin-top: 8px;
+      .hero-copy {
+        max-width: 660px;
+        margin-bottom: 0;
         color: var(--muted);
-        font-size: 13px;
       }
       .primary-action,
       .button,
       .icon-button {
         min-height: 38px;
         border: 1px solid var(--line);
+        border-radius: 3px;
         background: var(--surface);
         color: var(--ink);
         padding: 8px 13px;
-        border-radius: 3px;
         text-decoration: none;
       }
       .primary-action {
         display: inline-flex;
         align-items: center;
-        gap: 9px;
-        background: var(--green);
+        justify-content: center;
+        gap: 8px;
         border-color: var(--green);
-        color: #fff;
+        background: var(--green);
+        color: white;
+        font-weight: 600;
+        white-space: nowrap;
       }
       .primary-action:hover {
         background: #1d5b46;
-      }
-      .primary-action:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
       }
       .button:hover,
       .icon-button:hover {
         border-color: var(--green);
         color: var(--green);
       }
-      .button-danger {
-        color: var(--rust);
+      .button-small {
+        min-height: 32px;
+        padding: 5px 10px;
+        font-size: 12px;
       }
-      .button-danger:hover {
+      .button-muted {
+        color: var(--muted);
+      }
+      .notice,
+      .run-banner {
+        margin: 0 0 18px;
+        padding: 12px 15px;
+        border-left: 3px solid var(--green);
+        background: var(--green-soft);
+      }
+      .notice.error,
+      .run-banner.failed {
         border-color: var(--rust);
         background: var(--rust-soft);
+      }
+      .run-banner.running,
+      .run-banner.queued {
+        border-color: var(--yellow);
+        background: #faf6e9;
+      }
+      .run-banner strong {
+        margin-right: 6px;
       }
       .metrics {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        background: var(--surface);
+        margin-bottom: 28px;
         border: 1px solid var(--line);
         border-radius: 4px;
+        background: var(--surface);
       }
       .metric {
-        min-height: 94px;
-        padding: 17px 20px;
+        min-height: 100px;
+        padding: 17px 19px;
         border-right: 1px solid var(--line);
       }
       .metric:last-child {
@@ -217,378 +233,393 @@
         color: var(--muted);
       }
       .metric-value {
-        margin-top: 5px;
+        margin: 5px 0 0;
         font-family: var(--serif);
-        font-size: 29px;
-        line-height: 1.1;
+        font-size: 30px;
+        line-height: 1.2;
       }
       .metric-note {
-        margin-top: 4px;
+        margin: 2px 0 0;
         color: var(--faint);
         font-size: 11px;
       }
-      .run-strip {
-        margin-top: 17px;
-        padding: 13px 16px;
+      .panel {
+        margin: 22px 0;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface);
+      }
+      .panel-heading {
         display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 18px;
-        min-height: 50px;
-        border-left: 3px solid var(--yellow);
-        background: #faf6e9;
-      }
-      .run-strip[data-status="completed"] {
-        border-color: var(--green);
-        background: var(--green-soft);
-      }
-      .run-strip[data-status="partial"],
-      .run-strip[data-status="failed"] {
-        border-color: var(--rust);
-        background: var(--rust-soft);
-      }
-      .run-copy {
-        min-width: 0;
-      }
-      .run-title {
-        font-weight: 600;
-      }
-      .run-detail {
-        color: var(--muted);
-        font-size: 12px;
-      }
-      .run-progress {
-        flex: 0 0 auto;
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 11px;
-      }
-      .workspace {
-        display: grid;
-        grid-template-columns: minmax(310px, 0.82fr) minmax(0, 1.5fr);
-        gap: 46px;
-        margin-top: 38px;
-      }
-      .section-head {
-        display: flex;
-        align-items: end;
+        align-items: start;
         justify-content: space-between;
         gap: 16px;
-        padding-bottom: 13px;
-        border-bottom: 1px solid var(--ink);
+        padding: 22px 25px 17px;
+        border-bottom: 1px solid var(--line);
       }
-      .section-kicker {
+      .panel-heading h2 {
+        margin: 4px 0 0;
+        font-family: var(--serif);
+        font-size: 28px;
+        font-weight: 500;
+        line-height: 1.2;
+      }
+      .panel-heading .meta {
+        color: var(--muted);
+      }
+      .digest-intro {
+        padding: 20px 25px 5px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .story-list {
+        padding: 0 25px;
+      }
+      .story {
+        padding: 22px 0 24px;
+        border-top: 1px solid var(--line);
+        scroll-margin-top: 16px;
+      }
+      .story:first-child {
+        border-top: 0;
+      }
+      .story-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 7px 12px;
+        margin-bottom: 7px;
+        color: var(--muted);
+      }
+      .source-pill,
+      .kind-pill {
+        display: inline-flex;
+        align-items: center;
+        min-height: 21px;
+        padding: 2px 7px;
+        border: 1px solid var(--line);
+        border-radius: 2px;
+        background: #f6f7f2;
+        font-size: 11px;
+      }
+      .kind-pill {
         color: var(--green);
       }
-      h2 {
-        margin: 4px 0 0;
+      .story-title {
+        display: inline;
         font-family: var(--serif);
         font-size: 23px;
         font-weight: 500;
+        line-height: 1.25;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
       }
-      .count {
+      .story-title:hover {
+        color: var(--green);
+      }
+      .story-summary {
+        max-width: 850px;
+        margin: 10px 0 8px;
+        font-size: 15px;
+      }
+      .selection-reason {
+        max-width: 850px;
+        margin: 0;
         color: var(--muted);
-        font-family: var(--mono);
-        font-size: 11px;
+        font-size: 13px;
       }
-      .goal-row {
-        padding: 18px 0;
-        border-bottom: 1px solid var(--line);
+      .selection-reason strong {
+        color: var(--green);
+        font-weight: 600;
       }
-      .goal-heading {
+      .story-footer {
         display: flex;
-        align-items: flex-start;
+        align-items: center;
+        justify-content: space-between;
         gap: 12px;
+        margin-top: 13px;
       }
       .priority {
-        flex: 0 0 auto;
-        padding: 4px 6px;
+        color: var(--muted);
+      }
+      .feedback-buttons {
+        display: flex;
+        gap: 7px;
+      }
+      .feedback-button {
+        min-height: 30px;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: transparent;
+        color: var(--muted);
+        padding: 4px 9px;
+        font-size: 12px;
+      }
+      .feedback-button:hover,
+      .feedback-button.active {
+        border-color: var(--green);
         background: var(--green-soft);
         color: var(--green);
       }
-      .goal-main {
-        min-width: 0;
-        flex: 1;
+      .feedback-button.down:hover,
+      .feedback-button.down.active {
+        border-color: var(--rust);
+        background: var(--rust-soft);
+        color: var(--rust);
       }
-      .goal-title {
-        font-size: 15px;
+      .transparency {
+        padding: 0 25px 23px;
+      }
+      .transparency details,
+      .source-edit,
+      .archive details {
+        border-top: 1px solid var(--line);
+      }
+      .transparency summary,
+      .source-edit summary {
+        padding: 13px 0 3px;
+        color: var(--green);
         font-weight: 600;
-        overflow-wrap: anywhere;
       }
-      .goal-description {
-        margin-top: 4px;
+      .transparency p,
+      .transparency li {
         color: var(--muted);
         font-size: 12px;
       }
-      .goal-rationale {
-        margin-top: 8px;
-        padding-left: 9px;
-        border-left: 2px solid #a9c5b2;
-        color: #426451;
-        font-size: 12px;
+      .transparency ul {
+        padding-left: 18px;
       }
-      .goal-meta {
-        margin-top: 9px;
-        color: var(--faint);
-        font-family: var(--mono);
-        font-size: 10px;
-      }
-      .goal-actions {
-        display: flex;
-        flex-wrap: wrap;
+      .skipped-list {
+        display: grid;
         gap: 7px;
-        margin: 12px 0 0 34px;
+        margin-top: 10px;
       }
-      .button-small {
-        min-height: 30px;
-        padding: 5px 9px;
+      .skipped-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 16px;
+        padding: 8px 10px;
+        background: #f5f6f1;
+      }
+      .skipped-title {
+        font-weight: 600;
+      }
+      .skipped-reason {
+        color: var(--muted);
         font-size: 11px;
       }
-      details.goal-edit {
-        margin: 12px 0 0 34px;
+      .warning-list {
+        margin: 13px 0 0;
+        padding: 10px 12px;
+        border-left: 3px solid var(--rust);
+        background: var(--rust-soft);
       }
-      details.goal-edit > summary,
-      .paused-goals > summary,
-      .new-goal > summary {
-        color: var(--green);
-        font-size: 12px;
+      .warning-list p {
+        margin: 0 0 4px;
       }
-      .form-grid {
-        display: grid;
-        grid-template-columns: 1fr 96px;
-        gap: 10px;
-        margin-top: 12px;
+      .warning-list p:last-child {
+        margin-bottom: 0;
       }
-      .field {
-        display: grid;
-        gap: 5px;
+      .empty-state {
+        padding: 40px 25px;
+        color: var(--muted);
+        text-align: center;
       }
-      .field-wide {
-        grid-column: 1 / -1;
+      .empty-state h2 {
+        margin-bottom: 5px;
+        color: var(--ink);
+        font-family: var(--serif);
+        font-size: 25px;
+        font-weight: 500;
+      }
+      .section-copy {
+        max-width: 760px;
+        color: var(--muted);
+      }
+      .import-form,
+      .preference-form {
+        padding: 20px 25px;
       }
       label {
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 10px;
+        display: block;
+        margin-bottom: 7px;
+        font-weight: 600;
       }
-      input,
-      select,
-      textarea {
+      textarea,
+      input[type="text"],
+      input[type="url"] {
         width: 100%;
         border: 1px solid var(--line);
         border-radius: 3px;
-        background: var(--surface);
+        background: #fff;
         color: var(--ink);
-        padding: 9px 10px;
+        padding: 10px 11px;
       }
       textarea {
-        min-height: 72px;
+        min-height: 104px;
         resize: vertical;
       }
-      input:focus,
-      select:focus,
-      textarea:focus {
-        outline: 2px solid #a9c5b2;
-        outline-offset: 1px;
+      .field-help {
+        margin: 6px 0 12px;
+        color: var(--faint);
+        font-size: 12px;
       }
-      .new-goal,
-      .paused-goals {
-        margin-top: 17px;
-        padding-top: 15px;
+      .source-list {
+        padding: 0 25px 18px;
+      }
+      .source-row {
+        padding: 16px 0;
         border-top: 1px solid var(--line);
       }
-      .paused-goals {
-        color: var(--muted);
-      }
-      .paused-goals .goal-row {
-        padding-left: 10px;
-      }
-      .research-tools {
-        margin: 18px 0 5px;
-        display: grid;
-        grid-template-columns: minmax(120px, 1fr) minmax(120px, 190px) auto;
-        gap: 8px;
-      }
-      .research-tools input,
-      .research-tools select {
-        min-width: 0;
-      }
-      .research-tools .button {
-        white-space: nowrap;
-      }
-      .research-result {
-        padding: 17px 0;
-        border-bottom: 1px solid var(--line);
-      }
-      .entry-meta {
+      .source-topline {
         display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 9px;
-        color: var(--muted);
-      }
-      .entry-meta a {
-        color: var(--green);
-        text-decoration: none;
-      }
-      .entry-meta a:hover {
-        text-decoration: underline;
-      }
-      .entry-tag {
-        padding: 2px 6px;
-        background: var(--green-soft);
-        color: var(--green);
-      }
-      .research-title {
-        display: inline-block;
-        margin-top: 8px;
-        font-size: 15px;
-        font-weight: 600;
-        text-decoration: none;
-      }
-      .research-title:hover {
-        color: var(--green);
-      }
-      .research-excerpt {
-        margin-top: 6px;
-        color: #53625a;
-        font-size: 12px;
-        line-height: 1.65;
-        white-space: pre-wrap;
-      }
-      .empty {
-        padding: 22px 0;
-        color: var(--muted);
-      }
-      .lower-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 46px;
-        margin-top: 38px;
-      }
-      .activity-row {
-        padding: 11px 0;
-        display: flex;
+        align-items: start;
         justify-content: space-between;
         gap: 16px;
-        border-bottom: 1px solid var(--line);
       }
-      .activity-title {
+      .source-name {
+        margin: 0;
+        font-weight: 700;
+      }
+      .source-url {
+        display: block;
+        max-width: 720px;
+        overflow-wrap: anywhere;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+      .source-state {
+        color: var(--green);
+        font-family: var(--mono);
+        font-size: 10px;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .source-state.off {
+        color: var(--faint);
+      }
+      .source-health {
+        margin: 5px 0 0;
+        color: var(--faint);
+        font-size: 11px;
+      }
+      .source-error {
+        margin-top: 7px;
+        color: var(--rust);
         font-size: 12px;
       }
-      .activity-meta {
-        flex: 0 0 auto;
-        color: var(--faint);
-        font-family: var(--mono);
-        font-size: 10px;
-      }
-      .footer {
-        margin-top: 50px;
-        padding-top: 12px;
-        border-top: 1px solid var(--line);
+      .source-controls {
         display: flex;
-        justify-content: space-between;
-        color: var(--faint);
-        font-family: var(--mono);
-        font-size: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 9px;
       }
-      .footer a {
-        color: var(--muted);
+      .source-edit {
+        margin-top: 11px;
+      }
+      .source-edit summary {
+        display: inline-block;
+        padding: 6px 0 0;
+        font-size: 12px;
+      }
+      .edit-fields {
+        display: grid;
+        grid-template-columns: minmax(180px, 0.6fr) minmax(0, 1.4fr);
+        gap: 10px;
+        margin: 8px 0;
+      }
+      .archive-list {
+        padding: 0 25px 8px;
+      }
+      .archive-link {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 13px 0;
+        border-top: 1px solid var(--line);
         text-decoration: none;
       }
-      @media (max-width: 900px) {
-        .shell {
-          padding: 0 24px 48px;
-        }
-        .workspace {
-          grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
-          gap: 28px;
-        }
-        .lower-grid {
-          gap: 28px;
-        }
+      .archive-link:hover .archive-title {
+        color: var(--green);
       }
-      @media (max-width: 680px) {
+      .archive-title {
+        display: block;
+        font-weight: 600;
+      }
+      .archive-meta {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .selection-footnote {
+        padding: 14px 25px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .footer {
+        margin-top: 32px;
+        padding-top: 15px;
+        border-top: 1px solid var(--line);
+        color: var(--faint);
+        font-size: 11px;
+      }
+      @media (max-width: 760px) {
         .shell {
-          padding: 0 17px 36px;
-        }
-        .topbar {
-          min-height: 60px;
-        }
-        .topbar-right {
-          gap: 12px;
-        }
-        .system-state {
-          display: none;
+          width: min(100% - 28px, 600px);
         }
         .nav {
-          gap: 13px;
+          gap: 11px;
         }
-        .intro {
-          padding-top: 30px;
+        .nav a {
+          font-size: 11px;
+        }
+        .hero {
           grid-template-columns: 1fr;
           align-items: start;
-          gap: 17px;
-        }
-        h1 {
-          font-size: 36px;
+          padding-top: 34px;
         }
         .metrics {
-          grid-template-columns: 1fr 1fr;
-        }
-        .metric {
-          min-height: 82px;
-          padding: 13px;
-          border-bottom: 1px solid var(--line);
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
         .metric:nth-child(2) {
           border-right: 0;
         }
-        .metric:nth-child(n + 3) {
-          border-bottom: 0;
+        .metric:nth-child(-n + 2) {
+          border-bottom: 1px solid var(--line);
         }
-        .metric-value {
-          font-size: 25px;
+        .panel-heading,
+        .digest-intro,
+        .story-list,
+        .transparency,
+        .import-form,
+        .preference-form,
+        .source-list,
+        .archive-list {
+          padding-left: 17px;
+          padding-right: 17px;
         }
-        .workspace,
-        .lower-grid {
+        .edit-fields {
           grid-template-columns: 1fr;
-          gap: 33px;
-          margin-top: 30px;
-        }
-        .research-tools {
-          grid-template-columns: 1fr 1fr;
-        }
-        .research-tools input {
-          grid-column: 1 / -1;
-        }
-        .run-strip {
-          align-items: flex-start;
-          flex-direction: column;
-          gap: 5px;
         }
       }
-      @media (prefers-reduced-motion: no-preference) {
-        .intro,
-        .metrics,
-        .workspace {
-          animation: rise-in 420ms ease-out both;
+      @media (max-width: 440px) {
+        .topbar {
+          align-items: start;
+          flex-direction: column;
+          padding: 13px 0;
         }
-        .metrics {
-          animation-delay: 70ms;
+        .nav {
+          width: 100%;
+          justify-content: space-between;
         }
-        .workspace {
-          animation-delay: 120ms;
+        .story-title {
+          font-size: 21px;
         }
-        @keyframes rise-in {
-          from {
-            opacity: 0;
-            transform: translateY(8px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+        .skipped-item {
+          grid-template-columns: 1fr;
         }
       }
     </style>
@@ -596,427 +627,369 @@
   <body>
     <div class="shell">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Sisyphus research desk">
+        <a class="brand" href="/">
           <span class="brand-mark" aria-hidden="true">S</span>
           <span class="brand-name">Sisyphus</span>
         </a>
-        <div class="topbar-right">
-          <nav class="nav" aria-label="Main navigation">
-            <a href="/" aria-current="page">Desk</a>
-            <a href="/chat">Chat</a>
-          </nav>
-          <div class="system-state">
-            <span class="dot"></span> Workspace live
-          </div>
-        </div>
+        <nav class="nav" aria-label="Main navigation">
+          <a href="#digest">Today's digest</a>
+          <a href="#sources">Sources</a>
+          <a href="#feedback">Tune it</a>
+          <a href="#history">History</a>
+        </nav>
       </header>
 
       <main>
-        <section class="intro">
+        <section class="hero">
           <div>
-            <div class="eyebrow">
-              <span class="dot"></span> Research workspace
-            </div>
-            <h1>Research desk</h1>
+            <div class="eyebrow">A calmer way to keep up</div>
+            <h1>One useful read,<br />not another feed.</h1>
+            <p class="hero-copy">
+              A once-daily brief across your RSS feeds and subreddits. Your
+              reactions and preferences shape what rises to the top next time.
+            </p>
           </div>
-          <form method="post" action="/runs">
-            <button
-              class="primary-action"
-              type="submit"
-              {%
-              if
-              not
-              goals
-              %}disabled{%
-              endif
-              %}
-            >
-              <span aria-hidden="true">+</span> Run all goals
-            </button>
+          <form method="post" action="/digest/run">
+            <button class="primary-action" type="submit">Build digest now</button>
           </form>
         </section>
 
-        <section class="metrics" aria-label="Research overview">
+        {% if notice %}
+        <div class="notice {% if notice_type == 'error' %}error{% endif %}" role="status">
+          {{ notice }}
+        </div>
+        {% endif %}
+
+        {% if run and run.status in ["queued", "running"] %}
+        <div id="run-banner" class="run-banner {{ run.status }}" role="status">
+          <strong>Digest {{ run.status }}.</strong>
+          {{ run.stage or "Working through your sources…" }}
+          <span class="meta">Run #{{ run.id }}</span>
+        </div>
+        {% elif run and run.status == "failed" %}
+        <div id="run-banner" class="run-banner failed" role="alert">
+          <strong>The latest digest run failed.</strong> {{ run.error }}
+        </div>
+        {% endif %}
+
+        <section class="metrics" aria-label="Digest overview">
           <div class="metric">
-            <div class="metric-label">Active goals</div>
-            <div class="metric-value">{{ goals | length }}</div>
-            <div class="metric-note">{{ paused_goals | length }} paused</div>
+            <div class="metric-label">Reading time</div>
+            <p class="metric-value">
+              {% if digest %}{{ digest.reading_minutes }} min{% else %}—{% endif %}
+            </p>
+            <p class="metric-note">Target: 5–10 minutes when there is enough news</p>
           </div>
           <div class="metric">
-            <div class="metric-label">Saved reports</div>
-            <div class="metric-value">{{ research_count }}</div>
-            <div class="metric-note">
-              {{ research_interval_minutes }} minute cadence
-            </div>
+            <div class="metric-label">Selected stories</div>
+            <p class="metric-value">
+              {% if digest %}{{ digest["items"]|length }}{% else %}—{% endif %}
+            </p>
+            <p class="metric-note">No filler on a quiet day</p>
           </div>
           <div class="metric">
-            <div class="metric-label">Memory documents</div>
-            <div class="metric-value">{{ mem_count }}</div>
-            <div class="metric-note">Semantic research index</div>
+            <div class="metric-label">Active sources</div>
+            <p class="metric-value">{{ active_source_count }}</p>
+            <p class="metric-note">Daily check at {{ "%02d"|format(digest_hour) }}:00 UTC</p>
           </div>
           <div class="metric">
-            <div class="metric-label">Recent emails</div>
-            <div class="metric-value">{{ emails | length }}</div>
-            <div class="metric-note">Latest five sent</div>
+            <div class="metric-label">Budget reserved today</div>
+            <p class="metric-value">${{ "%.4f"|format(budget.reserved) }}</p>
+            <p class="metric-note">
+              of ${{ "%.2f"|format(budget.limit) }} daily cap
+            </p>
           </div>
         </section>
 
-        <section
-          class="run-strip"
-          id="run-status"
-          aria-live="polite"
-          data-status="{% if runs %}{{ runs[0].status }}{% else %}idle{% endif %}"
-        >
-          <div class="run-copy">
-            {% if runs and runs[0].status in ["queued", "running"] %}
-            <div class="run-title">
-              Research run #{{ runs[0].id }} · {{ runs[0].status }}
+        <section class="panel" id="digest">
+          {% if digest %}
+          <div class="panel-heading">
+            <div>
+              <div class="kicker">{{ digest.created_at }} · {{ digest.word_count }} words</div>
+              <h2>{{ digest.title }}</h2>
             </div>
-            <div class="run-detail" id="run-detail">
-              {% if runs[0].current_goal_title %}Working on {{
-              runs[0].current_goal_title }}{% else %}Preparing research queue{%
-              endif %}
-            </div>
-            {% elif runs %}
-            <div class="run-title">Last run · {{ runs[0].status }}</div>
-            <div class="run-detail" id="run-detail">
-              {{ runs[0].goal_title }} · {% if runs[0].finished_at %}finished {{
-              runs[0].finished_at.strftime('%Y-%m-%d %H:%M') }} UTC{% else %}not
-              started{% endif %}
-            </div>
-            {% else %}
-            <div class="run-title">No research runs yet</div>
-            <div class="run-detail" id="run-detail"></div>
-            {% endif %}
+            <a class="button button-small button-muted" href="#sources">Manage sources</a>
           </div>
-          <div class="run-progress" id="run-progress">
-            {% if runs and runs[0].total_goals %}{{ runs[0].completed_goals
-            }}/{{ runs[0].total_goals }} goals{% endif %}
-          </div>
-        </section>
+          <p class="digest-intro">{{ digest.intro }}</p>
 
-        <div class="workspace">
-          <section aria-labelledby="goals-heading">
-            <div class="section-head">
-              <div>
-                <div class="section-kicker">01 / Direction</div>
-                <h2 id="goals-heading">Objectives</h2>
+          <div class="story-list">
+            {% for story in digest["items"] %}
+            <article class="story" id="item-{{ story.item_id }}">
+              <div class="story-meta">
+                {% for source_name in story.source_labels %}
+                <span class="source-pill">{{ source_name }}</span>
+                {% endfor %}
+                <span class="kind-pill">{{ story.source_kind }}</span>
+                <span class="meta">{{ story.published_at }}</span>
               </div>
-              <span class="count">{{ goals | length }} active</span>
-            </div>
-            {% for g in goals %}
-            <article class="goal-row">
-              <div class="goal-heading">
-                <span class="priority">P{{ g.priority }}</span>
-                <div class="goal-main">
-                  <div class="goal-title">{{ g.title }}</div>
-                  {% if g.description %}
-                  <div class="goal-description">{{ g.description }}</div>
-                  {% endif %} {% if g.rationale %}
-                  <div class="goal-rationale">{{ g.rationale }}</div>
-                  {% endif %}
-                  <div class="goal-meta">
-                    {{ g.research_count }} cycles · {% if g.last_researched
-                    %}last worked {{ g.last_researched.strftime('%Y-%m-%d
-                    %H:%M') }} UTC{% else %}not yet researched{% endif %}
-                  </div>
-                </div>
-              </div>
-              <div class="goal-actions">
-                <form method="post" action="/runs">
-                  <input
-                    type="hidden"
-                    name="goal_id"
-                    value="{{ g.id }}"
-                  /><button class="button button-small" type="submit">
-                    Run goal
-                  </button>
-                </form>
-                <a class="button button-small" href="/chat?goal_id={{ g.id }}"
-                  >Chat</a
-                >
-                <form method="post" action="/goals/{{ g.id }}/deactivate">
-                  <button class="button button-small" type="submit">
-                    Pause
-                  </button>
-                </form>
-                <form
-                  method="post"
-                  action="/goals/{{ g.id }}/delete"
-                  onsubmit="return confirm('Permanently delete this goal?');"
-                >
+              <a
+                class="story-title"
+                href="{{ story.url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+              >{{ story.title }}</a>
+              <p class="story-summary">{{ story.summary }}</p>
+              <p class="selection-reason">
+                <strong>Why it made the cut:</strong> {{ story.selection_reason }}
+              </p>
+              <div class="story-footer">
+                <span class="priority">Importance {{ story.importance }}/5</span>
+                <form class="feedback-buttons" method="post" action="/feedback">
+                  <input type="hidden" name="digest_id" value="{{ digest.id }}" />
+                  <input type="hidden" name="item_id" value="{{ story.item_id }}" />
                   <button
-                    class="button button-small button-danger"
+                    class="feedback-button {% if story.rating == 1 %}active{% endif %}"
                     type="submit"
-                  >
-                    Delete
+                    name="rating"
+                    value="1"
+                    aria-label="Show me more stories like this"
+                  >Useful</button>
+                  <button
+                    class="feedback-button down {% if story.rating == -1 %}active{% endif %}"
+                    type="submit"
+                    name="rating"
+                    value="-1"
+                    aria-label="Show me fewer stories like this"
+                  >Less like this</button>
+                </form>
+              </div>
+            </article>
+            {% else %}
+            <div class="empty-state">
+              <h2>No selected stories</h2>
+              <p>{{ digest.intro }}</p>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="transparency">
+            <details>
+              <summary>How selection worked</summary>
+              <ul>
+                <li>Recent feed items were checked for duplicates and compared across all active sources.</li>
+                <li>Selection favors likely relevance, novelty, source/topic coverage, and your saved feedback.</li>
+                <li>Each included story has a short reason; the importance score is a relative ranking, not a fact score.</li>
+                <li>Only RSS/subreddit titles and excerpts were sent for selection, not full article pages.</li>
+              </ul>
+              {% if digest.run.candidate_count %}
+              <p>
+                The model considered {{ digest.run.candidate_count }} candidates and
+                selected {{ digest["items"]|length }}. {{ digest.run.deferred_count }}
+                additional items were left for a later digest to keep this request bounded.
+              </p>
+              {% endif %}
+              {% if digest.skipped %}
+              <h3>Not selected this time</h3>
+              <div class="skipped-list">
+                {% for skipped in digest.skipped %}
+                <div class="skipped-item">
+                  <span>
+                    <span class="skipped-title">{{ skipped.title }}</span>
+                    <span class="skipped-reason"> · {{ skipped.source_name }}</span>
+                  </span>
+                  <span class="skipped-reason">{{ skipped.reason_label }}</span>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if digest.run.deferred_count %}
+              <p>
+                Deferred items were not scored yet; they remain queued while recent
+                items are worked through across sources.
+              </p>
+              {% endif %}
+              {% if digest.run.expired_count %}
+              <p>
+                {{ digest.run.expired_count }} items older than seven days were
+                marked stale. Up to 100 skipped-item details are shown above.
+              </p>
+              {% endif %}
+              {% if digest.run.source_errors %}
+              <div class="warning-list" role="status">
+                <p><strong>Some sources could not be checked:</strong></p>
+                {% for error in digest.run.source_errors %}
+                <p>{{ error.name }} — {{ error.error }}</p>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </details>
+          </div>
+          <div class="selection-footnote">
+            Usage: {{ digest.run.input_tokens }} input / {{ digest.run.output_tokens }}
+            output tokens · estimated cost ${{ "%.5f"|format(digest.run.cost_usd) }}
+            (reserved ${{ "%.5f"|format(digest.run.reserved_cost_usd) }}).
+            Daily budget remaining: ${{ "%.4f"|format(budget.remaining) }}.
+          </div>
+          {% else %}
+          <div class="empty-state">
+            <h2>Your first digest starts here</h2>
+            <p>
+              Ten starter sources are ready. Run a digest now, or wait for the next
+              scheduled check at {{ "%02d"|format(digest_hour) }}:00 UTC.
+            </p>
+          </div>
+          {% endif %}
+        </section>
+
+        <section class="panel" id="sources">
+          <div class="panel-heading">
+            <div>
+              <div class="kicker">Your reading mix</div>
+              <h2>Sources</h2>
+            </div>
+            <span class="meta">{{ active_source_count }} active</span>
+          </div>
+          <form class="import-form" method="post" action="/sources/import">
+            <label for="source-import">Quick import</label>
+            <textarea
+              id="source-import"
+              name="urls"
+              maxlength="15000"
+              placeholder="Paste Feedly share links, RSS/Atom URLs, or subreddit URLs — one per line"
+              required
+            ></textarea>
+            <p class="field-help">
+              Feedly links are converted to their underlying feed. Reddit subreddit
+              URLs are polled through RSS. You can paste up to 30 sources at once.
+            </p>
+            <button class="button" type="submit">Import sources</button>
+          </form>
+
+          <div class="source-list">
+            {% for source in sources %}
+            <article class="source-row">
+              <div class="source-topline">
+                <div>
+                  <p class="source-name">{{ source.name }}</p>
+                  <span class="source-url">{{ source.url }}</span>
+                </div>
+                <span class="source-state {% if not source.enabled %}off{% endif %}">
+                  {% if source.enabled %}Active{% else %}Paused{% endif %}
+                </span>
+              </div>
+              <p class="source-health">Last checked: {{ source.last_checked }}</p>
+              {% if source.last_error %}
+              <p class="source-error">Fetch issue: {{ source.last_error }}</p>
+              {% endif %}
+              <div class="source-controls">
+                <form method="post" action="/sources/{{ source.id }}/toggle">
+                  <button class="button button-small" type="submit">
+                    {% if source.enabled %}Pause{% else %}Re-enable{% endif %}
                   </button>
                 </form>
               </div>
-              <details class="goal-edit">
-                <summary>Edit objective</summary>
-                <form
-                  method="post"
-                  action="/goals/{{ g.id }}/edit"
-                  class="form-grid"
-                >
-                  <div class="field">
-                    <label for="title-{{ g.id }}">Title</label
-                    ><input
-                      id="title-{{ g.id }}"
-                      name="title"
-                      value="{{ g.title }}"
-                      required
-                    />
+              <details class="source-edit">
+                <summary>Edit name or URL</summary>
+                <form method="post" action="/sources/{{ source.id }}/edit">
+                  <div class="edit-fields">
+                    <div>
+                      <label for="name-{{ source.id }}">Display name</label>
+                      <input
+                        id="name-{{ source.id }}"
+                        type="text"
+                        name="name"
+                        maxlength="256"
+                        value="{{ source.name }}"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label for="url-{{ source.id }}">Feed or subreddit URL</label>
+                      <input
+                        id="url-{{ source.id }}"
+                        type="url"
+                        name="url"
+                        value="{{ source.url }}"
+                        required
+                      />
+                    </div>
                   </div>
-                  <div class="field">
-                    <label for="priority-{{ g.id }}">Priority</label
-                    ><input
-                      id="priority-{{ g.id }}"
-                      name="priority"
-                      type="number"
-                      min="1"
-                      max="9"
-                      value="{{ g.priority }}"
-                    />
-                  </div>
-                  <div class="field field-wide">
-                    <label for="description-{{ g.id }}">Description</label
-                    ><textarea id="description-{{ g.id }}" name="description">
-{{ g.description }}</textarea
-                    >
-                  </div>
-                  <div class="field field-wide">
-                    <label for="rationale-{{ g.id }}">Rationale</label
-                    ><textarea id="rationale-{{ g.id }}" name="rationale">
-{{ g.rationale }}</textarea
-                    >
-                  </div>
-                  <div class="field-wide">
-                    <button class="button button-small" type="submit">
-                      Save changes
-                    </button>
-                  </div>
+                  <button class="button button-small" type="submit">Save source</button>
                 </form>
               </details>
             </article>
             {% else %}
-            <p class="empty">No active objectives.</p>
+            <p class="section-copy">No sources yet. Add one or more above.</p>
             {% endfor %}
+          </div>
+          <div class="selection-footnote">
+            Source URLs are fetched as public RSS/Atom. Private network destinations
+            remain blocked unless explicitly allowed in server configuration.
+          </div>
+        </section>
 
-            <details class="new-goal">
-              <summary>Add objective</summary>
-              <form method="post" action="/goals/new" class="form-grid">
-                <div class="field">
-                  <label for="new-title">Title</label
-                  ><input id="new-title" name="title" required />
-                </div>
-                <div class="field">
-                  <label for="new-priority">Priority</label
-                  ><input
-                    id="new-priority"
-                    name="priority"
-                    type="number"
-                    min="1"
-                    max="9"
-                    value="5"
-                  />
-                </div>
-                <div class="field field-wide">
-                  <label for="new-description">Description</label
-                  ><textarea id="new-description" name="description"></textarea>
-                </div>
-                <div class="field field-wide">
-                  <label for="new-rationale">Rationale</label
-                  ><textarea id="new-rationale" name="rationale"></textarea>
-                </div>
-                <div class="field-wide">
-                  <button class="button button-small" type="submit">
-                    Create objective
-                  </button>
-                </div>
-              </form>
-            </details>
-
-            {% if paused_goals %}
-            <details class="paused-goals">
-              <summary>Paused objectives · {{ paused_goals | length }}</summary>
-              {% for g in paused_goals %}
-              <article class="goal-row">
-                <div class="goal-heading">
-                  <span
-                    class="priority"
-                    style="background: var(--rust-soft); color: var(--rust)"
-                    >Paused</span
-                  >
-                  <div class="goal-main">
-                    <div class="goal-title">{{ g.title }}</div>
-                    <div class="goal-meta">{{ g.research_count }} cycles</div>
-                  </div>
-                </div>
-                <div class="goal-actions">
-                  <a class="button button-small" href="/chat?goal_id={{ g.id }}"
-                    >Chat</a
-                  >
-                  <form method="post" action="/goals/{{ g.id }}/activate">
-                    <button class="button button-small" type="submit">
-                      Resume
-                    </button>
-                  </form>
-                  <form
-                    method="post"
-                    action="/goals/{{ g.id }}/delete"
-                    onsubmit="return confirm('Permanently delete this goal?');"
-                  >
-                    <button
-                      class="button button-small button-danger"
-                      type="submit"
-                    >
-                      Delete
-                    </button>
-                  </form>
-                </div>
-              </article>
-              {% endfor %}
-            </details>
-            {% endif %}
-          </section>
-
-          <section aria-labelledby="research-heading">
-            <div class="section-head">
-              <div>
-                <div class="section-kicker">02 / Evidence</div>
-                <h2 id="research-heading">Research log</h2>
-              </div>
-              <span class="count">{{ research_count }} reports</span>
+        <section class="panel" id="feedback">
+          <div class="panel-heading">
+            <div>
+              <div class="kicker">Personalize tomorrow</div>
+              <h2>Tune the signal</h2>
             </div>
-            <form class="research-tools" method="get" action="/">
-              <input
-                type="search"
-                name="q"
-                value="{{ query }}"
-                placeholder="Search findings"
-                aria-label="Search research findings"
-              />
-              <select name="goal_id" aria-label="Filter by objective">
-                <option value="">All objectives</option>
-                {% for g in goals %}
-                <option
-                  value="{{ g.id }}"
-                  {{ 'selected' if selected_goal_id in [g.id] else '' }}
-                >
-                  {{ g.title }}
-                </option>
-                {% endfor %} {% for g in paused_goals %}
-                <option
-                  value="{{ g.id }}"
-                  {{ 'selected' if selected_goal_id in [g.id] else '' }}
-                >
-                  {{ g.title }} · paused
-                </option>
-                {% endfor %}
-              </select>
-              <button class="button" type="submit">Search</button>
-            </form>
-            {% for r in research %}
-            <article class="research-result">
-              <div class="entry-meta">
-                <time>{{ r.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</time>{%
-                if r.goal_id %}<span class="entry-tag">{{ r.goal_title }}</span
-                >{% endif %}
-              </div>
-              <a class="research-title" href="/research/{{ r.id }}"
-                >{{ r.goal_title }} · report #{{ r.id }}</a
-              >
-              <div class="research-excerpt">
-                {{ r.summary_html | safe }}{% if r.summary | length > 540 %}…{% endif %}
-              </div>
-            </article>
+          </div>
+          <form class="preference-form" method="post" action="/preferences">
+            <label for="preference">
+              What would you like to see more or less of?
+            </label>
+            <textarea
+              id="preference"
+              name="preference"
+              maxlength="1500"
+              placeholder="For example: prioritize Munich events and practical Ableton tips; skip generic feel-good headlines."
+            >{{ preference }}</textarea>
+            <p class="field-help">
+              This note and your Useful / Less like this reactions are included in
+              future selection requests.
+            </p>
+            <button class="button" type="submit">Save preference</button>
+          </form>
+        </section>
+
+        <section class="panel archive" id="history">
+          <div class="panel-heading">
+            <div>
+              <div class="kicker">Your recent reads</div>
+              <h2>Digest history</h2>
+            </div>
+          </div>
+          <div class="archive-list">
+            {% for entry in archive %}
+            <a class="archive-link" href="/digests/{{ entry.id }}">
+              <span>
+                <span class="archive-title">{{ entry.title }}</span>
+                <span class="archive-meta">{{ entry.created_at }}</span>
+              </span>
+              <span class="archive-meta">
+                {{ entry.item_count }}
+                {% if entry.item_count == 1 %}story{% else %}stories{% endif %}
+                · {{ entry.reading_minutes }} min
+              </span>
+            </a>
             {% else %}
-            <p class="empty">No reports match this view.</p>
+            <p class="section-copy">Completed digests will appear here.</p>
             {% endfor %}
-          </section>
-        </div>
-
-        <div class="lower-grid">
-          <section aria-labelledby="runs-heading">
-            <div class="section-head">
-              <div>
-                <div class="section-kicker">03 / Operations</div>
-                <h2 id="runs-heading">Run history</h2>
-              </div>
-            </div>
-            {% for run in runs %}
-            <div class="activity-row">
-              <div>
-                <div class="activity-title">
-                  #{{ run.id }} · {{ run.goal_title }} · {{ run.status }}
-                </div>
-                <div class="activity-meta">
-                  {{ run.completed_goals }}/{{ run.total_goals }} goals · {{
-                  run.trigger }}
-                </div>
-              </div>
-              <time class="activity-meta"
-                >{{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</time
-              >
-            </div>
-            {% else %}
-            <p class="empty">No runs recorded.</p>
-            {% endfor %}
-          </section>
-          <section aria-labelledby="email-heading">
-            <div class="section-head">
-              <div>
-                <div class="section-kicker">04 / Correspondence</div>
-                <h2 id="email-heading">Sent email</h2>
-              </div>
-            </div>
-            {% for email in emails %}
-            <div class="activity-row">
-              <div class="activity-title">{{ email.subject }}</div>
-              <time class="activity-meta"
-                >{{ email.created_at.strftime('%Y-%m-%d %H:%M') }}</time
-              >
-            </div>
-            {% else %}
-            <p class="empty">No emails sent.</p>
-            {% endfor %}
-          </section>
-        </div>
+          </div>
+        </section>
       </main>
+
       <footer class="footer">
-        <span>SISYPHUS · RESEARCH DESK</span><a href="/health">System status</a>
+        Sisyphus checks feeds once a day. Digest requests are capped by a
+        ${{ "%.2f"|format(budget.limit) }} daily LLM budget; errors and source health
+        are shown here rather than silently ignored.
       </footer>
     </div>
+
+    {% if run and run.status in ["queued", "running"] %}
     <script>
-      const runStatus = document.getElementById("run-status");
-      const runDetail = document.getElementById("run-detail");
-      const runProgress = document.getElementById("run-progress");
-      async function refreshRunStatus() {
+      const pollRun = async () => {
         try {
-          const response = await fetch("/runs/status", {
-            headers: { Accept: "application/json" },
-          });
-          if (!response.ok) return;
-          const data = await response.json();
-          const run = data.active || data.latest;
-          if (!run) return;
-          runStatus.dataset.status = run.status;
-          runStatus.querySelector(".run-title").textContent = data.active
-            ? `Research run #${run.id} · ${run.status}`
-            : `Last run · ${run.status}`;
-          runDetail.textContent = data.active
-            ? run.current_goal_title
-              ? `Working on ${run.current_goal_title}`
-              : "Preparing research queue"
-            : `${run.goal_title} · ${run.finished_at ? `finished ${run.finished_at}` : "not started"}`;
-          runProgress.textContent = run.total_goals
-            ? `${run.completed_goals}/${run.total_goals} goals`
-            : "";
-        } catch {}
-      }
-      window.setInterval(refreshRunStatus, 5000);
+          const response = await fetch("/runs/status", { cache: "no-store" });
+          const result = await response.json();
+          if (!result.active) window.location.reload();
+        } catch (_error) {
+          // A manual refresh remains available if status polling is interrupted.
+        }
+      };
+      window.setInterval(pollRun, 5000);
     </script>
+    {% endif %}
   </body>
 </html>

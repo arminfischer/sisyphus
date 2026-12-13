@@ -1,15 +1,18 @@
 from datetime import datetime, timezone
+from pathlib import Path
 
 from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Float,
+    ForeignKey,
+    Index,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     create_engine,
-    inspect,
-    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -26,110 +29,116 @@ class Base(DeclarativeBase):
     pass
 
 
-class Goal(Base):
-    __tablename__ = "goals"
+class FeedSource(Base):
+    __tablename__ = "feed_sources"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    title = Column(String(256), nullable=False)
-    description = Column(Text, default="")
-    rationale = Column(Text, default="")
-    active = Column(Boolean, default=True)
-    priority = Column(Integer, default=5)
+    name = Column(String(256), nullable=False)
+    url = Column(Text, nullable=False, unique=True)
+    kind = Column(String(16), nullable=False, default="rss")
+    enabled = Column(Boolean, nullable=False, default=True)
+    last_checked = Column(DateTime, nullable=True)
+    last_error = Column(Text, default="")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(
-        DateTime,
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
+
+
+class FeedItem(Base):
+    __tablename__ = "feed_items"
+    __table_args__ = (
+        UniqueConstraint("source_id", "external_id", name="uq_feed_item_external"),
+        Index("ix_feed_items_pending", "processed_at", "fetched_at"),
     )
 
-
-class ResearchLog(Base):
-    __tablename__ = "research_log"
-
     id = Column(Integer, primary_key=True, autoincrement=True)
-    goal_id = Column(Integer, nullable=True)
-    summary = Column(Text, nullable=False)
-    sources = Column(Text, default="[]")  # JSON-encoded list of URLs
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    source_id = Column(Integer, ForeignKey("feed_sources.id"), nullable=False)
+    external_id = Column(String(1024), nullable=False)
+    title = Column(String(512), nullable=False)
+    summary = Column(Text, default="")
+    url = Column(Text, nullable=False)
+    published_at = Column(DateTime, nullable=True)
+    fetched_at = Column(DateTime, nullable=False)
+    processed_at = Column(DateTime, nullable=True)
 
 
-class EmailLog(Base):
-    __tablename__ = "email_log"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    direction = Column(String(10), nullable=False)  # "sent" | "received"
-    subject = Column(String(512), default="")
-    body = Column(Text, default="")
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-
-
-class ResearchRun(Base):
-    __tablename__ = "research_runs"
+class DigestRun(Base):
+    __tablename__ = "digest_runs"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     trigger = Column(String(16), nullable=False)
     status = Column(String(16), nullable=False, default="queued")
-    goal_id = Column(Integer, nullable=True)
-    goal_title = Column(String(256), default="")
-    total_goals = Column(Integer, default=0, nullable=False)
-    completed_goals = Column(Integer, default=0, nullable=False)
-    current_goal_id = Column(Integer, nullable=True)
-    current_goal_title = Column(String(256), default="")
+    stage = Column(String(128), default="")
     error = Column(Text, default="")
+    source_errors = Column(Text, default="[]")
+    candidate_count = Column(Integer, default=0, nullable=False)
+    deferred_count = Column(Integer, default=0, nullable=False)
+    expired_count = Column(Integer, default=0, nullable=False)
+    selected_count = Column(Integer, default=0, nullable=False)
+    input_tokens = Column(Integer, default=0, nullable=False)
+    output_tokens = Column(Integer, default=0, nullable=False)
+    reserved_cost_usd = Column(Float, default=0.0, nullable=False)
+    cost_usd = Column(Float, default=0.0, nullable=False)
+    llm_called_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
 
 
-class ChatMessage(Base):
-    __tablename__ = "chat_messages"
+class Digest(Base):
+    __tablename__ = "digests"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    goal_id = Column(Integer, nullable=True)
-    role = Column(String(16), nullable=False)
-    mode = Column(String(16), nullable=False, default="ask")
-    content = Column(Text, nullable=False)
-    sources = Column(Text, default="[]")
+    run_id = Column(Integer, ForeignKey("digest_runs.id"), nullable=False, unique=True)
+    title = Column(String(256), nullable=False)
+    intro = Column(Text, default="")
+    reading_minutes = Column(Integer, default=0, nullable=False)
+    word_count = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
-class Feedback(Base):
-    __tablename__ = "feedback"
+class DigestDecision(Base):
+    __tablename__ = "digest_decisions"
+    __table_args__ = (
+        UniqueConstraint("digest_id", "item_id", name="uq_digest_decision_item"),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    raw_text = Column(Text, nullable=False)
-    processed = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    digest_id = Column(Integer, ForeignKey("digests.id"), nullable=False)
+    item_id = Column(Integer, ForeignKey("feed_items.id"), nullable=False)
+    position = Column(Integer, nullable=True)
+    selected = Column(Boolean, nullable=False, default=False)
+    importance = Column(Integer, nullable=True)
+    summary = Column(Text, default="")
+    selection_reason = Column(Text, default="")
+    skip_reason = Column(String(32), default="")
+    source_labels = Column(Text, default="[]")
+
+
+class ItemFeedback(Base):
+    __tablename__ = "item_feedback"
+    __table_args__ = (
+        UniqueConstraint("digest_id", "item_id", name="uq_item_feedback_digest_item"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    digest_id = Column(Integer, ForeignKey("digests.id"), nullable=False)
+    item_id = Column(Integer, ForeignKey("feed_items.id"), nullable=False)
+    rating = Column(Integer, nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class DigestProfile(Base):
+    __tablename__ = "digest_profile"
+
+    id = Column(Integer, primary_key=True)
+    preference_text = Column(Text, default="")
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
 def init_db() -> None:
+    Path(settings.db_path).parent.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(engine)
-    _migrate_goal_rationale()
-    _migrate_chat_message_goal()
-
-
-def _migrate_goal_rationale() -> None:
-    """Add the `rationale` column to legacy databases if missing."""
-    inspector = inspect(engine)
-    if "goals" not in inspector.get_table_names():
-        return
-    columns = {c["name"] for c in inspector.get_columns("goals")}
-    if "rationale" not in columns:
-        with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE goals ADD COLUMN rationale TEXT DEFAULT ''"))
-
-
-def _migrate_chat_message_goal() -> None:
-    """Add nullable goal context to existing chat messages without changing history."""
-    inspector = inspect(engine)
-    if "chat_messages" not in inspector.get_table_names():
-        return
-    columns = {c["name"] for c in inspector.get_columns("chat_messages")}
-    if "goal_id" not in columns:
-        with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE chat_messages ADD COLUMN goal_id INTEGER"))
 
 
 def get_session() -> Session:
-    """Return a new SQLAlchemy Session. Use as a context manager: `with get_session() as s:`"""
+    """Return a new SQLAlchemy Session. Use as a context manager."""
     return _SessionFactory()

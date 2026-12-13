@@ -1,4 +1,5 @@
 import os
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # When running locally, data lives next to the project root.
@@ -19,23 +20,17 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     web_fetch_allowed_hosts: str = ""
 
-    # Email
-    gmail_user: str = ""
-    gmail_app_password: str = ""
-    notify_email: str = ""
-
     # Dashboard
     dashboard_port: int = 7070
 
-    # Data paths — default to ./data/ locally, overridden to /data in Docker via .env
-    data_dir: str = _DEFAULT_DATA
-    db_path: str = os.path.join(_DEFAULT_DATA, "sisyphus.db")
-    chroma_path: str = os.path.join(_DEFAULT_DATA, "chroma")
+    # Daily digest
+    digest_hour: int = Field(default=8, ge=0, le=23)
+    llm_daily_budget_usd: float = Field(default=0.02, gt=0)
+    llm_input_usd_per_million: float = Field(default=0.10, ge=0)
+    llm_output_usd_per_million: float = Field(default=0.50, ge=0)
 
-    # Timing (canonical defaults — override via .env if needed)
-    research_interval_minutes: int = 1440
-    inbox_check_interval_minutes: int = 15  # every 15 min
-    daily_report_hour: int = 8  # 08:00 UTC
+    # Data path — default to ./data/ locally, overridden to /data in Docker via .env
+    db_path: str = os.path.join(_DEFAULT_DATA, "sisyphus.db")
 
 
 settings = Settings()
