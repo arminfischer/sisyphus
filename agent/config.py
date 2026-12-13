@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-6-luna"
     llm_api_key: str = ""
     web_fetch_allowed_hosts: str = ""
+    reddit_private_json_url: str = ""
 
     # Dashboard
     dashboard_port: int = 7070

@@ -6,12 +6,13 @@ import json
 import logging
 import math
 import re
+import threading
 from typing import Any
 
 import httpx
 
 from agent.config import settings
-from agent.feeds import canonical_item_url, fetch_feed
+from agent.feeds import canonical_item_url, fetch_source
 from agent.memory.db import (
     Digest,
     DigestDecision,
@@ -24,6 +25,7 @@ from agent.memory.db import (
 )
 
 log = logging.getLogger("sisyphus.digest")
+_source_refresh_lock = threading.Lock()
 
 MAX_CANDIDATES = 60
 MAX_SELECTED_ITEMS = 10
@@ -93,7 +95,7 @@ def process_digest_run(run_id: int) -> None:
         session.commit()
 
     try:
-        source_errors = _refresh_sources()
+        source_errors = refresh_sources()
         candidate_groups, expired_items, history_duplicates = _load_candidates()
         shortlisted, deferred_groups = _shortlist_candidates(candidate_groups)
         profile, feedback = _load_feedback_context()
@@ -167,19 +169,30 @@ def process_digest_run(run_id: int) -> None:
                 session.commit()
 
 
-def _refresh_sources() -> list[dict[str, str]]:
+def refresh_sources(source_kind: str | None = None) -> list[dict[str, str]]:
+    with _source_refresh_lock:
+        return _refresh_sources(source_kind)
+
+
+def _refresh_sources(source_kind: str | None = None) -> list[dict[str, str]]:
     with get_session() as session:
-        sources = (
+        query = (
             session.query(FeedSource)
             .filter(
                 FeedSource.enabled.is_(True),
                 FeedSource.deleted_at.is_(None),
             )
-            .order_by(FeedSource.id)
-            .all()
         )
+        if source_kind:
+            query = query.filter(FeedSource.kind == source_kind)
+        sources = query.order_by(FeedSource.id).all()
         source_data = [
-            {"id": source.id, "name": source.name, "url": source.url}
+            {
+                "id": source.id,
+                "name": source.name,
+                "url": source.url,
+                "kind": source.kind,
+            }
             for source in sources
         ]
 
@@ -187,7 +200,7 @@ def _refresh_sources() -> list[dict[str, str]]:
     errors: list[dict[str, str]] = []
     for source in source_data:
         try:
-            entries = fetch_feed(source["url"])
+            entries = fetch_source(source["url"], source["kind"])
         except Exception as exc:
             message = str(exc) or type(exc).__name__
             log.warning("Source %s failed: %s", source["name"], message)
@@ -213,7 +226,11 @@ def _refresh_sources() -> list[dict[str, str]]:
             for entry in entries:
                 if entry.external_id in known_ids:
                     continue
-                if entry.published_at and entry.published_at < now - MAX_FEED_AGE:
+                if (
+                    source["kind"] != "private_json"
+                    and entry.published_at
+                    and entry.published_at < now - MAX_FEED_AGE
+                ):
                     continue
                 try:
                     item_url = canonical_item_url(entry.url)

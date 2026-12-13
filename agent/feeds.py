@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
+import json
 import logging
 import re
 from urllib.parse import (
@@ -18,11 +19,13 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
+from agent.config import settings
 from agent.memory.db import FeedSource, get_session
 from agent.tools.web_page import (
     _PinnedNetworkBackend,
     _PinnedTransport,
     _allowed_url,
+    read_webpage,
 )
 
 log = logging.getLogger("sisyphus.feeds")
@@ -31,6 +34,7 @@ _MAX_RESPONSE_BYTES = 1_000_000
 _MAX_REDIRECTS = 3
 _MAX_ENTRIES = 100
 _TRACKING_QUERY_KEYS = {"fbclid", "gclid", "ref", "source"}
+PRIVATE_REDDIT_SOURCE_URL = "private://reddit-json"
 
 INITIAL_SOURCES = (
     (
@@ -162,6 +166,39 @@ def ensure_initial_sources() -> None:
             spec = normalize_source_url(url)
             session.add(FeedSource(name=name, url=spec.url, kind=spec.kind))
         session.commit()
+
+
+def ensure_private_reddit_source(*, restore_deleted: bool = False) -> int | None:
+    if not settings.reddit_private_json_url.strip():
+        return None
+
+    with get_session() as session:
+        source = (
+            session.query(FeedSource)
+            .filter(FeedSource.kind == "private_json")
+            .first()
+        )
+        if source is not None:
+            changed = False
+            if restore_deleted and source.deleted_at is not None:
+                source.deleted_at = None
+                changed = True
+            if restore_deleted and not source.enabled:
+                source.enabled = True
+                changed = True
+            if changed:
+                session.commit()
+            return source.id
+
+        source = FeedSource(
+            name="Private Reddit JSON",
+            url=PRIVATE_REDDIT_SOURCE_URL,
+            kind="private_json",
+        )
+        session.add(source)
+        session.commit()
+        session.refresh(source)
+        return source.id
 
 
 def _local_name(tag: str) -> str:
@@ -310,7 +347,7 @@ def _fetch_document(
                     current_url,
                     headers={
                         "Accept": "application/atom+xml,application/rss+xml,"
-                        "application/xml,text/xml;q=0.9,*/*;q=0.1",
+                        "application/json,application/xml,text/xml;q=0.9,*/*;q=0.1",
                         "User-Agent": "SisyphusDigest/1.0 (RSS reader)",
                     },
                 ) as response:
@@ -340,7 +377,8 @@ def _fetch_document(
     except httpx.HTTPStatusError as exc:
         raise FeedFetchError(f"Feed returned HTTP {exc.response.status_code}.") from exc
     except httpx.HTTPError as exc:
-        log.warning("Feed request failed for %s: %s", feed_url, type(exc).__name__)
+        host = urlsplit(feed_url).hostname or "unknown host"
+        log.warning("Feed request failed for %s: %s", host, type(exc).__name__)
         raise FeedFetchError(f"Feed request failed: {type(exc).__name__}.") from exc
 
     raise FeedFetchError("Feed redirect limit reached.")
@@ -354,5 +392,102 @@ def fetch_feed(feed_url: str) -> list[FeedEntry]:
 def fetch_feed_title(feed_url: str) -> str:
     document, _final_url = _fetch_document(feed_url, timeout_seconds=5.0)
     return parse_feed_title(document)
+
+
+def fetch_source(source_url: str, kind: str) -> list[FeedEntry]:
+    if kind != "private_json":
+        return fetch_feed(source_url)
+    if not settings.reddit_private_json_url.strip():
+        raise FeedFetchError("REDDIT_PRIVATE_JSON_URL is not configured.")
+    document, _final_url = _fetch_document(settings.reddit_private_json_url.strip())
+    return parse_private_reddit_listing(document)
+
+
+def parse_private_reddit_listing(document: str) -> list[FeedEntry]:
+    try:
+        listing = json.loads(document)
+    except json.JSONDecodeError as exc:
+        raise FeedFetchError("Private Reddit feed returned invalid JSON.") from exc
+    if not isinstance(listing, dict) or listing.get("kind") != "Listing":
+        raise FeedFetchError("Private Reddit feed is not a Reddit Listing.")
+    try:
+        children = listing["data"]["children"]
+    except (KeyError, TypeError) as exc:
+        raise FeedFetchError("Private Reddit Listing has no children.") from exc
+    if not isinstance(children, list):
+        raise FeedFetchError("Private Reddit Listing children must be a list.")
+
+    entries: list[FeedEntry] = []
+    for child in children[:_MAX_ENTRIES]:
+        if not isinstance(child, dict) or child.get("kind") != "t3":
+            continue
+        post = child.get("data")
+        if not isinstance(post, dict):
+            continue
+
+        title = post.get("title")
+        post_id = post.get("name") or post.get("id")
+        if not isinstance(title, str) or not title.strip() or not isinstance(post_id, str):
+            continue
+
+        subreddit = post.get("subreddit_name_prefixed")
+        if not isinstance(subreddit, str) or not subreddit:
+            subreddit_name = post.get("subreddit")
+            subreddit = f"r/{subreddit_name}" if isinstance(subreddit_name, str) else ""
+        if not subreddit:
+            continue
+
+        permalink = post.get("permalink")
+        post_url = ""
+        if isinstance(permalink, str) and permalink.startswith("/r/"):
+            post_url = _safe_http_url(f"https://www.reddit.com{permalink}")
+
+        selftext = post.get("selftext")
+        if isinstance(selftext, str) and selftext.strip():
+            if not post_url:
+                continue
+            summary = selftext.strip()
+            url = post_url
+        else:
+            external_url = post.get("url_overridden_by_dest") or post.get("url")
+            if not isinstance(external_url, str) or not external_url:
+                continue
+            try:
+                url = _safe_http_url(external_url)
+            except ValueError:
+                continue
+            host = urlsplit(url).hostname or ""
+            if host == "reddit.com" or host.endswith(".reddit.com"):
+                continue
+            page = read_webpage(url)
+            if not page.startswith("Page content ("):
+                log.info(
+                    "Skipping Reddit post %s from %s because its linked page was unreadable.",
+                    post_id,
+                    subreddit,
+                )
+                continue
+            summary = page.partition("\n\n")[2].strip()
+            if not summary:
+                continue
+
+        try:
+            published_at = datetime.fromtimestamp(
+                float(post["created_utc"]),
+                timezone.utc,
+            ).replace(tzinfo=None)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            published_at = None
+
+        entries.append(
+            FeedEntry(
+                external_id=post_id,
+                title=f"{subreddit}: {title}"[:512],
+                summary=summary[:2000],
+                url=url,
+                published_at=published_at,
+            )
+        )
+    return entries
 
 

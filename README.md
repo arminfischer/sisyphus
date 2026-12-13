@@ -9,6 +9,8 @@ a concise, personalized reading list. The goal is a useful
 - Checks enabled sources daily (default: 08:00 UTC); a first run starts on initial
   setup if there is no digest for today.
 - Imports RSS/Atom URLs and Feedly subscription links.
+- Optionally reads a private Reddit Listing JSON feed configured in `.env`; the
+  dashboard has a button to import its posts again on demand.
 - Removes repeated links, gives GPT-6 Luna a bounded set of recent candidates,
   and shows why each story was selected or skipped.
 - Lets you mark a story **Useful** or **Less like this**, and save a short
@@ -48,6 +50,7 @@ Copy-Item .env.example .env
 | `LLM_DAILY_BUDGET_USD` | `0.02` | Maximum reserved LLM spend per UTC day |
 | `LLM_INPUT_USD_PER_MILLION` | `0.10` | Input rate used for budget reservations |
 | `LLM_OUTPUT_USD_PER_MILLION` | `0.50` | Output rate used for budget reservations |
+| `REDDIT_PRIVATE_JSON_URL` | — | Optional private Reddit Listing JSON URL; kept out of SQLite/UI |
 | `DIGEST_HOUR` | `8` | Daily run hour in UTC |
 | `DASHBOARD_PORT` | `7070` | Web dashboard port |
 | `WEB_FETCH_ALLOWED_HOSTS` | empty | Optional exact `host:port` exceptions for trusted private feeds |
@@ -62,6 +65,16 @@ available. With the default rates this leaves room below the two-cent daily cap.
 Public feed hosts are fetched with DNS validation and pinned connections.
 Private/local destinations are blocked unless their exact `host:port` is listed
 in `WEB_FETCH_ALLOWED_HOSTS`.
+
+### Private Reddit JSON feed
+
+Set `REDDIT_PRIVATE_JSON_URL` in your local `.env` to the private URL that returns
+the Reddit Listing JSON. The app stores only a private-source marker in SQLite;
+it does not display or log the URL. The **Import Reddit posts now** button and
+the daily refresh import submissions (`t3`) only, skip comments, and label each
+item with its subreddit. Self-text posts use their supplied text; link-only posts
+are imported only if the linked page can be read. Reddit URLs entered directly
+as sources remain unsupported.
 
 ## Run locally
 

@@ -16,6 +16,7 @@ from agent.digest import (
     budget_status,
     create_digest_run,
     process_digest_run,
+    refresh_sources,
     save_item_feedback,
     save_user_preference,
 )
@@ -23,6 +24,7 @@ from agent.feeds import (
     FeedFetchError,
     SourceSpec,
     ensure_initial_sources,
+    ensure_private_reddit_source,
     fetch_feed_title,
     normalize_source_url,
 )
@@ -43,6 +45,7 @@ from agent.memory.db import (
 async def lifespan(_app):
     init_db()
     ensure_initial_sources()
+    ensure_private_reddit_source()
     yield
 
 
@@ -91,8 +94,13 @@ def _dashboard_context(
             {
                 "id": source.id,
                 "name": source.name,
-                "url": source.url,
+                "url": (
+                    "Private URL stored in .env"
+                    if source.kind == "private_json"
+                    else source.url
+                ),
                 "kind": source.kind,
+                "private_json": source.kind == "private_json",
                 "enabled": source.enabled,
                 "last_checked": _format_datetime(source.last_checked),
                 "last_error": source.last_error or "",
@@ -142,7 +150,9 @@ def _dashboard_context(
                             decision.source_labels,
                             source.name,
                         ),
-                        "source_kind": source.kind,
+                        "source_kind": (
+                            "Reddit JSON" if source.kind == "private_json" else source.kind
+                        ),
                         "published_at": _format_datetime(
                             item.published_at or item.fetched_at
                         ),
@@ -233,6 +243,7 @@ def _dashboard_context(
         "run": run_data,
         "preference": preference,
         "active_source_count": sum(source["enabled"] for source in source_data),
+        "private_reddit_configured": bool(settings.reddit_private_json_url.strip()),
         "budget": budget_status(),
         "digest_hour": settings.digest_hour,
         "notice": notice,
@@ -401,6 +412,21 @@ def import_sources(urls: str = Form(...)):
     )
 
 
+@app.post("/sources/private-reddit/import")
+def import_private_reddit(background_tasks: BackgroundTasks):
+    if not settings.reddit_private_json_url.strip():
+        return RedirectResponse(
+            url="/?notice=Set+REDDIT_PRIVATE_JSON_URL+in+.env+to+enable+this+import.&notice_type=error#sources",
+            status_code=303,
+        )
+    ensure_private_reddit_source(restore_deleted=True)
+    background_tasks.add_task(refresh_sources, "private_json")
+    return RedirectResponse(
+        url="/?notice=Private+Reddit+JSON+import+started#sources",
+        status_code=303,
+    )
+
+
 @app.post("/sources/{source_id}/edit")
 def edit_source(
     source_id: int,
@@ -415,6 +441,11 @@ def edit_source(
         source = session.get(FeedSource, source_id)
         if source is None or source.deleted_at is not None:
             raise HTTPException(status_code=404, detail="Source not found.")
+        if source.kind == "private_json":
+            raise HTTPException(
+                status_code=409,
+                detail="This source URL is managed through REDDIT_PRIVATE_JSON_URL.",
+            )
         collision = (
             session.query(FeedSource.id)
             .filter(FeedSource.url == spec.url, FeedSource.id != source_id)

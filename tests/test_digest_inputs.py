@@ -1,6 +1,7 @@
 import json
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
+from unittest.mock import patch
 
 from agent.digest import (
     MAX_PROMPT_CHARS,
@@ -12,6 +13,7 @@ from agent.feeds import (
     normalize_source_url,
     parse_feed,
     parse_feed_title,
+    parse_private_reddit_listing,
 )
 
 
@@ -76,6 +78,71 @@ class FeedParsingTests(unittest.TestCase):
         self.assertEqual(entry.external_id, "story-2")
         self.assertEqual(entry.url, "https://example.com/story-2")
         self.assertEqual(entry.summary, "An update with details.")
+
+
+class PrivateRedditListingTests(unittest.TestCase):
+    def test_imports_posts_and_skips_comments(self):
+        created = datetime(2026, 12, 13, 10, tzinfo=timezone.utc).timestamp()
+        payload = {
+            "kind": "Listing",
+            "data": {
+                "children": [
+                    {
+                        "kind": "t3",
+                        "data": {
+                            "name": "t3_post",
+                            "title": "Readable post",
+                            "subreddit_name_prefixed": "r/ClaudeAI",
+                            "selftext": "Post body from the private JSON feed.",
+                            "permalink": "/r/ClaudeAI/comments/post/readable/",
+                            "created_utc": created,
+                        },
+                    },
+                    {
+                        "kind": "t1",
+                        "data": {"id": "comment", "body": "Skip this comment."},
+                    },
+                ]
+            },
+        }
+        entries = parse_private_reddit_listing(json.dumps(payload))
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].title, "r/ClaudeAI: Readable post")
+        self.assertEqual(entries[0].summary, "Post body from the private JSON feed.")
+
+    def test_imports_external_link_only_when_page_is_readable(self):
+        payload = {
+            "kind": "Listing",
+            "data": {
+                "children": [
+                    {
+                        "kind": "t3",
+                        "data": {
+                            "name": "t3_link",
+                            "title": "External story",
+                            "subreddit": "Munich",
+                            "selftext": "",
+                            "url": "https://example.com/story",
+                            "permalink": "/r/Munich/comments/link/story/",
+                        },
+                    }
+                ]
+            },
+        }
+        with patch(
+            "agent.feeds.read_webpage",
+            return_value="Page content (text/html):\n\nReadable article content.",
+        ):
+            entries = parse_private_reddit_listing(json.dumps(payload))
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].url, "https://example.com/story")
+        self.assertEqual(entries[0].summary, "Readable article content.")
+
+        with patch(
+            "agent.feeds.read_webpage",
+            return_value="Page request failed with HTTP 403.",
+        ):
+            self.assertEqual(parse_private_reddit_listing(json.dumps(payload)), [])
 
 
 class DigestSelectionTests(unittest.TestCase):

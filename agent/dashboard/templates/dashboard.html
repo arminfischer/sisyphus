@@ -862,6 +862,23 @@
             <button class="button" type="submit">Import sources</button>
           </form>
 
+          <div class="import-form">
+            <label>Private Reddit JSON</label>
+            <p class="field-help">
+              Imports posts only (not comments). Reddit URLs are kept in
+              <code>REDDIT_PRIVATE_JSON_URL</code> and are not displayed here.
+            </p>
+            {% if private_reddit_configured %}
+            <form method="post" action="/sources/private-reddit/import">
+              <button class="button" type="submit">Import Reddit posts now</button>
+            </form>
+            {% else %}
+            <p class="source-error">
+              Set <code>REDDIT_PRIVATE_JSON_URL</code> in <code>.env</code> to enable this.
+            </p>
+            {% endif %}
+          </div>
+
           <div class="source-list">
             {% for source in sources %}
             <article class="source-row">
@@ -894,6 +911,7 @@
                   </button>
                 </form>
               </div>
+              {% if not source.private_json %}
               <details class="source-edit">
                 <summary>Edit name or URL</summary>
                 <form method="post" action="/sources/{{ source.id }}/edit">
@@ -923,6 +941,9 @@
                   <button class="button button-small" type="submit">Save source</button>
                 </form>
               </details>
+              {% else %}
+              <p class="source-health">Private feed URL is configured in <code>.env</code>.</p>
+              {% endif %}
             </article>
             {% else %}
             <p class="section-copy">No sources yet. Add one or more above.</p>

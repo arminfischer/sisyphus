@@ -11,7 +11,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from agent.config import settings
 from agent.digest import run_scheduled_digest
-from agent.feeds import ensure_initial_sources
+from agent.feeds import ensure_initial_sources, ensure_private_reddit_source
 from agent.memory.db import Digest, get_session, init_db
 
 logging.basicConfig(
@@ -50,6 +50,7 @@ def main() -> None:
     log.info("Starting the daily feed digest")
     init_db()
     ensure_initial_sources()
+    ensure_private_reddit_source()
 
     dashboard_thread = threading.Thread(target=_start_dashboard, daemon=True)
     dashboard_thread.start()
