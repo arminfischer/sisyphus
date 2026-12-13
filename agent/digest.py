@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 
 from agent.config import settings
+from agent.email_delivery import send_digest_email
 from agent.feeds import canonical_item_url, fetch_source
 from agent.memory.db import (
     Digest,
@@ -139,7 +140,7 @@ def process_digest_run(run_id: int) -> None:
             intro = _quiet_day_intro(source_errors)
             title = "A quiet feed day" if not source_errors else "Partial feed check"
 
-        _save_digest(
+        digest_id = _save_digest(
             run_id=run_id,
             title=title,
             intro=intro,
@@ -151,6 +152,7 @@ def process_digest_run(run_id: int) -> None:
             history_duplicates=history_duplicates,
             deferred_count=deferred_count,
         )
+        send_digest_email(digest_id)
         log.info(
             "Digest run #%s completed with %s selected and %s deferred.",
             run_id,
@@ -718,7 +720,7 @@ def _save_digest(
     expired_items: list[dict[str, Any]],
     history_duplicates: list[dict[str, Any]],
     deferred_count: int,
-) -> None:
+) -> int:
     now = _utcnow()
     candidate_by_id = {candidate["item_id"]: candidate for candidate in candidates}
     words = len(intro.split())
@@ -830,6 +832,7 @@ def _save_digest(
         run.finished_at = now
         run.error = ""
         session.commit()
+        return digest.id
 
 
 def save_item_feedback(digest_id: int, item_id: int, rating: int) -> None:

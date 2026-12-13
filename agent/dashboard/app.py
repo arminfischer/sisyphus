@@ -20,6 +20,7 @@ from agent.digest import (
     save_item_feedback,
     save_user_preference,
 )
+from agent.email_delivery import send_digest_email
 from agent.feeds import (
     FeedFetchError,
     SourceSpec,
@@ -184,6 +185,9 @@ def _dashboard_context(
                 "created_at": _format_datetime(selected_digest.created_at),
                 "reading_minutes": selected_digest.reading_minutes,
                 "word_count": selected_digest.word_count,
+                "email_status": selected_digest.email_status,
+                "email_error": selected_digest.email_error or "",
+                "email_sent_at": _format_datetime(selected_digest.email_sent_at),
                 "items": selected_items,
                 "skipped": skipped_items,
                 "run": {
@@ -273,6 +277,18 @@ def dashboard(
 @app.get("/digests/{digest_id}", response_class=HTMLResponse)
 def digest_detail(request: Request, digest_id: int):
     return dashboard(request, digest_id=digest_id)
+
+
+@app.post("/digests/{digest_id}/email")
+def resend_digest_email(digest_id: int, background_tasks: BackgroundTasks):
+    with get_session() as session:
+        if session.get(Digest, digest_id) is None:
+            raise HTTPException(status_code=404, detail="Digest not found.")
+    background_tasks.add_task(send_digest_email, digest_id, force=True)
+    return RedirectResponse(
+        url=f"/?digest_id={digest_id}#digest",
+        status_code=303,
+    )
 
 
 @app.post("/digest/run")

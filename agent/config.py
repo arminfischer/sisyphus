@@ -1,5 +1,5 @@
 import os
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # When running locally, data lives next to the project root.
@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-6-luna"
     llm_api_key: str = ""
     web_fetch_allowed_hosts: str = ""
+    gmail_user: str = ""
+    gmail_app_password: SecretStr = SecretStr("")
+    notify_email: str = ""
     reddit_private_json_url: str = ""
 
     # Dashboard

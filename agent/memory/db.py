@@ -95,6 +95,9 @@ class Digest(Base):
     intro = Column(Text, default="")
     reading_minutes = Column(Integer, default=0, nullable=False)
     word_count = Column(Integer, default=0, nullable=False)
+    email_status = Column(String(16), nullable=False, default="pending")
+    email_error = Column(Text, default="")
+    email_sent_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
@@ -156,6 +159,20 @@ def init_db() -> None:
                     "WHERE kind = 'reddit' AND deleted_at IS NULL"
                 )
             )
+    inspector = inspect(engine)
+    if "digests" in inspector.get_table_names():
+        columns = {column["name"] for column in inspector.get_columns("digests")}
+        email_columns = {
+            "email_status": "VARCHAR(16) NOT NULL DEFAULT 'pending'",
+            "email_error": "TEXT DEFAULT ''",
+            "email_sent_at": "DATETIME",
+        }
+        with engine.begin() as connection:
+            for name, definition in email_columns.items():
+                if name not in columns:
+                    connection.execute(
+                        text(f"ALTER TABLE digests ADD COLUMN {name} {definition}")
+                    )
 
 
 def get_session() -> Session:

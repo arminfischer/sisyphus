@@ -9,12 +9,14 @@ from agent.digest import (
     _parse_selection,
     _shortlist_candidates,
 )
+from agent.email_delivery import _format_email
 from agent.feeds import (
     normalize_source_url,
     parse_feed,
     parse_feed_title,
     parse_private_reddit_listing,
 )
+from agent.memory.db import Digest
 
 
 class SourceNormalizationTests(unittest.TestCase):
@@ -143,6 +145,36 @@ class PrivateRedditListingTests(unittest.TestCase):
             return_value="Page request failed with HTTP 403.",
         ):
             self.assertEqual(parse_private_reddit_listing(json.dumps(payload)), [])
+
+
+class EmailFormattingTests(unittest.TestCase):
+    def test_digest_email_contains_story_summary_and_reason(self):
+        digest = Digest(
+            title="Your daily brief",
+            intro="One useful update today.",
+            reading_minutes=4,
+            created_at=datetime(2026, 12, 13, 8),
+        )
+        with patch("agent.email_delivery.settings.gmail_user", "sender@example.com"):
+            message = _format_email(
+                digest,
+                [
+                    {
+                        "title": "A local project",
+                        "sources": ["Munich"],
+                        "summary": "A community project opened today.",
+                        "reason": "It matches a source you follow.",
+                        "url": "https://example.com/story",
+                    }
+                ],
+                ["reader@example.com"],
+            )
+        body = message.get_content()
+        self.assertIn("Subject: Sisyphus Daily Digest", str(message))
+        self.assertIn("To: reader@example.com", str(message))
+        self.assertIn("A community project opened today.", body)
+        self.assertIn("It matches a source you follow.", body)
+        self.assertIn("https://example.com/story", body)
 
 
 class DigestSelectionTests(unittest.TestCase):

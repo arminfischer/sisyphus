@@ -822,6 +822,26 @@
             </details>
           </div>
           <div class="selection-footnote">
+            <p>
+              <strong>Email:</strong>
+              {% if digest.email_status == "sent" %}
+              sent {{ digest.email_sent_at }}
+              {% elif digest.email_status == "sending" %}
+              sending…
+              {% elif digest.email_status == "not_configured" %}
+              not configured
+              {% elif digest.email_status == "failed" %}
+              failed
+              {% else %}
+              pending
+              {% endif %}
+              {% if digest.email_error %} — {{ digest.email_error }}{% endif %}
+            </p>
+            {% if digest.email_status in ["failed", "not_configured"] %}
+            <form method="post" action="/digests/{{ digest.id }}/email">
+              <button class="button button-small" type="submit">Retry email</button>
+            </form>
+            {% endif %}
             Usage: {{ digest.run.input_tokens }} input / {{ digest.run.output_tokens }}
             output tokens · estimated cost ${{ "%.5f"|format(digest.run.cost_usd) }}
             (reserved ${{ "%.5f"|format(digest.run.reserved_cost_usd) }}).

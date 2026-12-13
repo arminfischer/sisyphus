@@ -16,7 +16,7 @@ a concise, personalized reading list. The goal is a useful
 - Lets you mark a story **Useful** or **Less like this**, and save a short
   preference note for later digests.
 - Keeps source health, digest history, feedback, and token/cost estimates in the
-  local SQLite database. It does not send email.
+  local SQLite database, and emails each completed digest to `NOTIFY_EMAIL`.
 
 The selection call receives feed titles and short excerpts, not full article
 pages. Source text is treated as untrusted data. The dashboard explains the
@@ -50,6 +50,9 @@ Copy-Item .env.example .env
 | `LLM_DAILY_BUDGET_USD` | `0.02` | Maximum reserved LLM spend per UTC day |
 | `LLM_INPUT_USD_PER_MILLION` | `0.10` | Input rate used for budget reservations |
 | `LLM_OUTPUT_USD_PER_MILLION` | `0.50` | Output rate used for budget reservations |
+| `GMAIL_USER` | — | Gmail sender account |
+| `GMAIL_APP_PASSWORD` | — | Gmail App Password |
+| `NOTIFY_EMAIL` | — | Digest email recipient(s), comma-separated |
 | `REDDIT_PRIVATE_JSON_URL` | — | Optional private Reddit Listing JSON URL; kept out of SQLite/UI |
 | `DIGEST_HOUR` | `8` | Daily run hour in UTC |
 | `DASHBOARD_PORT` | `7070` | Web dashboard port |
@@ -65,6 +68,12 @@ available. With the default rates this leaves room below the two-cent daily cap.
 Public feed hosts are fetched with DNS validation and pinned connections.
 Private/local destinations are blocked unless their exact `host:port` is listed
 in `WEB_FETCH_ALLOWED_HOSTS`.
+
+Email uses Gmail SMTP with TLS. Set `GMAIL_USER`, `GMAIL_APP_PASSWORD`, and
+`NOTIFY_EMAIL`; create an App Password in Google Account security settings.
+Every completed digest, including manual runs, is emailed. Delivery status and
+errors appear on the digest page; failed or unconfigured delivery can be retried
+after fixing `.env`.
 
 ### Private Reddit JSON feed
 
