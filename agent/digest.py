@@ -31,7 +31,7 @@ _source_refresh_lock = threading.Lock()
 MAX_CANDIDATES = 60
 MAX_SELECTED_ITEMS = 10
 MAX_PROMPT_CHARS = 30_000
-MAX_COMPLETION_TOKENS = 2_500
+MAX_COMPLETION_TOKENS = 6_000
 MAX_FEED_AGE = timedelta(days=3)
 MAX_HISTORY_DEDUPE_AGE = timedelta(days=30)
 MAX_PENDING_AGE = timedelta(days=7)
@@ -541,10 +541,13 @@ def _request_digest(system_prompt: str, user_prompt: str) -> tuple[str, dict[str
     except ValueError as exc:
         raise ValueError("LLM provider returned invalid JSON.") from exc
     try:
-        message = result["choices"][0]["message"]
+        choice = result["choices"][0]
+        message = choice["message"]
         content = message["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise ValueError("LLM response did not contain a completion.") from exc
+    if choice.get("finish_reason") == "length":
+        raise ValueError("LLM response was truncated at the completion token limit.")
 
     if isinstance(content, list):
         content = "".join(
